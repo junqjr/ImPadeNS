@@ -1,0 +1,14 @@
+# Build artifacts
+*.o
+*.mod
+*.a
+*.so
+*.x
+*.exe
+build/
+# Simulation output / large data
+run/
+*.bin
+*.h5
+*.plt
+*.log
