@@ -1008,8 +1008,8 @@ subroutine initialize()
         call MPI_BCAST(Nzsteady, Ngridsteady, MPI_INTEGER, 0, MPI_COMM_WORLD, ierr)
 
         if (myrank==0) then
-          print *, grids(1)%Nz, grids(2)%Nz
-          print *, Nzsteady(1), Nzsteady(2)
+          if (ngrid > 1) print *, grids(1)%Nz, grids(2)%Nz
+          if (ngrid > 1) print *, Nzsteady(1), Nzsteady(2)
         end if      
 
         do igrid=1,Ngrid

@@ -298,7 +298,7 @@ subroutine init_random_seed()
        + dt(8)
   end if
 
-  t = ieor(t, int(kind(t)))
+  t = ieor(t, int(kind(t), int64))
   do i = 1, n
     seed(i) = lcg(t)
   end do
