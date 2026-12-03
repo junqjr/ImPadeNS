@@ -65,7 +65,7 @@ The optimization cuts the number of MPI messages and collectives in the x direct
 - many ranks in x (large `px`), and x-communicators spanning nodes;
 - several k-planes per rank (`nz/pz` well above 1).
 
-- **Batch size.** The batching has a cost: the work arrays of `MPI_pade_*` grow with the batch, and when they leave the cache the arithmetic slows down (up to about 2× on the x operators for very large batches). The default batch (`xbatch_max_elems = 65536` elements) is conservative. You can override it at run time with the environment variable `IMPADENS_XBATCH_ELEMS`. Scan a few values, e.g. 32768 to 1048576, with `solver/tests/xbench.F90` or with the full case on Irene to find the best trade-off for your `px` and node placement.
+- **Batch size.** The batching has a cost: the work arrays of `MPI_pade_*` grow with the batch, and when they leave the cache the arithmetic slows down (up to about 2× on the x operators for very large batches). The default batch (`xbatch_max_elems = 65536` elements) is conservative. You can override it at run time with the environment variable `IMPADENS_XBATCH_ELEMS`. `IMPADENS_XBATCH_ELEMS=1` turns the batching off (one k-plane per call, as in the legacy code) while keeping the cached LU factors and system sizes. Scan a few values, e.g. 32768 to 1048576, with `solver/tests/xbench.F90` or with the full case on Irene to find the best trade-off for your `px` and node placement.
 
 A wall-time comparison on a single node with few ranks will show little difference. A run with tens to hundreds of ranks on Irene Rome is more representative. An MPI profile, for example Intel APS or `I_MPI_STATS=ipm`, shows the reduction in the number of calls directly.
 
@@ -88,7 +88,29 @@ This follows the two-block strategy described in Lui et al. (2022) and Hamada et
 - **Time step.** Both grids share one dt, set by the smaller of:
   - the acoustic CFL on the explicit H-grid (`--cfl`, default 0.6);
   - a CFL along the wall on the O-grid (`--cflo`, default 1.5). This second limit is empirical: on this grid the implicit O-grid diverged at the trailing edge with dt about 2.7 times larger. The default gives dt ≈ 2e−3; 150 steps ran without problems.
-- **Flow conditions.** Ma = 0.4 with the solver's "supersonic" inflow condition, which fixes the full state at i = 1. That is acceptable for a code test thanks to the sponges, but it is not a characteristic subsonic inflow. The papers run at Ma = 2 with shock capturing, which can be enabled via `--mach` and the artificial-viscosity switches in `parameters.inp`.
+- **Flow conditions (default subsonic preset).** Ma = 0.4 with the solver's "supersonic" inflow condition, which fixes the full state at i = 1. That is acceptable for a code test thanks to the sponges, but it is not a characteristic subsonic inflow. Use the supersonic preset below for the papers' regime.
+
+### Supersonic preset (shock capturing)
+
+`--preset supersonic` sets up the case to stress the localized artificial diffusivity (LAD):
+
+| Setting | Value | Source |
+|---|---|---|
+| Ma, γ, Pr, Sutherland constant | 2.0, 1.31, 0.747, 0.07182 | papers |
+| Wall | isothermal, Tw/T∞ = 0.75 (cooled) | papers |
+| LAD | D2-0: artificial bulk viscosity (Cβ = 1.75) + artificial conductivity (Cκ = 0.01), no artificial shear viscosity | papers (method); coefficients from Kawai et al. 2010 |
+| Re_U | 10,000 | lowered from 200,000 so the coarse test grid resolves the wall |
+| Grids | O 192 × 64 × 16, H 160 × 64 × 8 | small enough to run locally |
+
+- **Variants and overrides.** `--lad full` adds the artificial shear viscosity (Cμ = 0.002). `--lad off` removes shock capturing. Every value in the preset can be overridden with its own option.
+- **What the flow does.** A bow shock forms ahead of the blunt leading edge. It crosses the O-grid, the interpolation fringes and the H-grid, then wraps through the periodic y boundaries, and trailing-edge shocks and the startup vortex follow. So the LAD sensors, the 4th derivatives (`xder4coll`/`zder4coll`) and the Gaussian filters (`xgaussfilt`) all work on strong shocks in both grids. The run was stable for 600 steps (t ≈ 0.73).
+- **z-planes per rank.** `zder4coll` (used by the LAD) exchanges 5 halo planes in z. Each rank therefore needs at least 5 z-planes of the H-grid (`nzo/2/pz >= 5`); the generator checks this. With fewer planes the legacy code reads past the end of the array.
+
+```bash
+python3 make_naca0012_overset.py --preset supersonic -o naca0012_m2 --nsteps 400
+GEN=overset LEGACY=... OPT=... MPIRUN=ccc_mprun ./run_compare.sh --preset supersonic --nxo 384 --nxh 320 --ny 128 --nzo 40 --px 16 --pz 4 --nsteps 200
+```
+
 
 ```bash
 python3 make_naca0012_overset.py -o naca0012_overset --px 4 --pz 1 --nsteps 50

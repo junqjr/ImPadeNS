@@ -37,7 +37,6 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_naca0012_case import FortranFile, OGrid, metrics_at, ford, i4, f8  # noqa: E402
 
-GAMMA = 1.4
 
 
 # ---------------------------------------------------------------------
@@ -185,9 +184,27 @@ def main():
     ap.add_argument("--lz", type=float, default=0.2, help="span (chords)")
     ap.add_argument("--fringe", type=int, default=3, help="H-grid fringe width (points) around the hole")
     ap.add_argument("--orecv", type=int, default=4, help="O-grid outer rows filled from the H-grid")
-    ap.add_argument("--mach", type=float, default=0.4)
-    ap.add_argument("--reynolds", type=float, default=5000.0, help="Re based on U_inf and chord")
-    ap.add_argument("--aoa", type=float, default=5.0, help="angle of attack (deg)")
+    ap.add_argument("--preset", choices=["subsonic", "supersonic"], default="subsonic",
+                    help="subsonic: Ma 0.4, Re 5000, gamma 1.4, no shock capturing; "
+                         "supersonic: Ma 2, gamma 1.31, Pr 0.747, S_mu 0.07182, cooled wall "
+                         "Tw/Tinf 0.75 (as in the turbine papers), LAD-D2-0 on, Re 10000, "
+                         "coarser default grid. Explicit options below override the preset.")
+    ap.add_argument("--mach", type=float)
+    ap.add_argument("--reynolds", type=float, help="Re based on U_inf and chord")
+    ap.add_argument("--aoa", type=float, help="angle of attack (deg)")
+    ap.add_argument("--gamma", type=float)
+    ap.add_argument("--prandtl", type=float)
+    ap.add_argument("--sutherland", type=float, help="non-dimensional Sutherland constant (mu_const)")
+    ap.add_argument("--twall", type=float,
+                    help="isothermal wall temperature / T_inf (default: recovery-like for the "
+                         "subsonic preset, 0.75 for the supersonic one)")
+    ap.add_argument("--lad", choices=["off", "D2-0", "full"],
+                    help="localized artificial diffusivity: off, D2-0 (artificial bulk viscosity "
+                         "+ conductivity, no shear viscosity, as in the papers) or full "
+                         "(also artificial shear viscosity)")
+    ap.add_argument("--cmu", type=float, default=0.002, help="C_mu of the artificial shear viscosity")
+    ap.add_argument("--cbeta", type=float, default=1.75, help="C_beta of the artificial bulk viscosity")
+    ap.add_argument("--ckappa", type=float, default=0.01, help="C_kappa of the artificial conductivity")
     ap.add_argument("--px", type=int, default=4, help="MPI ranks in x (>= 3)")
     ap.add_argument("--pz", type=int, default=1, help="MPI ranks in z (1 or >= 3)")
     ap.add_argument("--dt", type=float, default=0.0, help="time step (0: automatic, see --cfl/--cflo)")
@@ -201,6 +218,19 @@ def main():
     ap.add_argument("--no-plot", action="store_true")
     ap.add_argument("-o", "--out", default="naca0012_overset")
     args = ap.parse_args()
+    presets = {
+        "subsonic":   dict(mach=0.4, reynolds=5000.0, aoa=5.0, gamma=1.4, prandtl=0.72,
+                           sutherland=0.4, twall=None, lad="off"),
+        "supersonic": dict(mach=2.0, reynolds=10000.0, aoa=5.0, gamma=1.31, prandtl=0.747,
+                           sutherland=0.07182, twall=0.75, lad="D2-0",
+                           nxo=192, ny=64, nzo=16, nxh=160),
+    }
+    for k, v in presets[args.preset].items():
+        if k in ("nxo", "ny", "nzo", "nxh"):
+            if getattr(args, k) == ap.get_default(k):
+                setattr(args, k, v)
+        elif getattr(args, k) is None:
+            setattr(args, k, v)
 
     nxo, nyo, nzo = args.nxo, args.ny, args.nzo
     nxh, nyh, nzh = args.nxh, args.ny, args.nzo // 2
@@ -209,6 +239,9 @@ def main():
             raise SystemExit(f"{name} must be divisible by px")
     if nzh % args.pz or nzo % args.pz:
         raise SystemExit("nzo and nzo/2 must be divisible by pz")
+    if (nzh // args.pz) < 5 and nzh > 1:
+        # zder4coll (used by the LAD) exchanges 5 halo planes in z
+        raise SystemExit("each rank needs at least 5 z-planes of the H-grid (nzo/2/pz >= 5)")
     if args.px < 3 or args.pz == 2:
         raise SystemExit("use px >= 3 and pz = 1 or pz >= 3 (legacy periodic ADI limitation)")
     os.makedirs(args.out, exist_ok=True)
@@ -379,11 +412,15 @@ def main():
     ff.close()
 
     # ---------------- initial condition ----------------
+    GAMMA = args.gamma
     Ma, aoa = args.mach, np.deg2rad(args.aoa)
     Uinf = Ma * np.exp(1j * aoa)
     pinf, rinf = 1.0 / GAMMA, 1.0
     Tinf = 1.0 / (GAMMA - 1.0)
-    Twall = Tinf * (1.0 + 0.5 * (GAMMA - 1.0) * Ma**2)
+    if args.twall is None:
+        Twall = Tinf * (1.0 + 0.5 * (GAMMA - 1.0) * Ma**2)   # ~ recovery temperature
+    else:
+        Twall = Tinf * args.twall
     delta = 0.05
 
     def qfield(M, locs, nz, damp):
@@ -430,14 +467,14 @@ def main():
 {args.nsteps}             frestart (iterations)
 {Ma}           Ma
 {Re_ac:.10g}    Re (acoustic, Re_U/Ma)
-0.72           Pr
-0.4            mu_const (Sutherland constant S/T_ref)
-{GAMMA}            gamma
+{args.prandtl}          Pr
+{args.sutherland}         mu_const (non-dimensional Sutherland constant)
+{GAMMA}           gamma
 0.45           filter_coeff
 20             nFiltImp
-F 0.0          useArtVis_mu, Cmu_art
-F 0.0          useArtVis_b,  Cb_art
-F 0.0          useArtCond,   Ck_art
+{L(args.lad == "full")} {args.cmu}          useArtVis_mu, Cmu_art
+{L(args.lad != "off")} {args.cbeta}          useArtVis_b,  Cb_art
+{L(args.lad != "off")} {args.ckappa}          useArtCond,   Ck_art
 {L(args.sgs)}              useSGSModel
 F              usebodyforce
 1.0 2          Asp, Nsp (sponge amplitude, power)
@@ -457,7 +494,8 @@ F              useSlurm
           f"({hole.sum()} points), fringe {fringe.sum()} points")
     print(f"O-grid outer rows {nyo-args.orecv+1}..{nyo} interpolated from the H-grid; "
           f"first wall spacing {og.D(1.0):.2e}")
-    print(f"Ma={Ma} Re_U={args.reynolds} aoa={args.aoa} dt={dt:.4e} steps={args.nsteps}")
+    print(f"{args.preset}: Ma={Ma} Re_U={args.reynolds} aoa={args.aoa} gamma={GAMMA} "
+          f"Tw/Tinf={Twall/Tinf:.3f} LAD={args.lad} dt={dt:.4e} steps={args.nsteps}")
     print(f"case written to {os.path.abspath(args.out)}")
 
     if not args.no_plot:
