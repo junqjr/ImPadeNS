@@ -149,6 +149,9 @@ class Surface:
         dz = np.fft.ifft(1j * k * self.zhat) * nfine
         nrm = 1j * dz / np.abs(dz)
         self.nhat = np.fft.fft(nrm) / nfine * sigma
+        # keep only the retained modes (faster evaluation)
+        keep = sigma > 0
+        self.k, self.zhat, self.nhat = k[keep], self.zhat[keep], self.nhat[keep]
         self.nx = nx
 
     def _eval(self, coef, xi, order):

@@ -24,7 +24,7 @@ module output_CGNS_mod
   contains
 
   subroutine CGNS_output_setup
-  
+    use griddefs_mod, only: grids
     implicit none
 
     !particao do dominio de output
@@ -36,11 +36,12 @@ module output_CGNS_mod
     if (allocated(nxi) .eqv. .false.) allocate(nxi(maxval(nzones_aux),2))
     if (allocated(nxf) .eqv. .false.) allocate(nxf(maxval(nzones_aux),2))
 
+    ! One output zone per grid block covering the whole block
+    ! (was hard-coded to the turbine sizes: 1680 and 960)
     nxi(:,1) = [1]
-    nxf(:,1) = [1680]![1440]
-
+    nxf(:,1) = [grids(1)%nx]
     nxi(:,2) = [1]
-    nxf(:,2) = [960]![768]
+    nxf(:,2) = [grids(2)%nx]
 
     !fechar o GAP           !XXX
     nxf(nzones_aux(1),1) = nxf(nzones_aux(1),1) + 1 !XXX
@@ -374,7 +375,7 @@ subroutine writeout(fname, index, filetype, datatype)
 
                   do im = 1,nzones_aux(igrid)
 
-                    m = im + nzones_aux(kk-1)
+                    m = im + nzones_aux(igrid-1)
 
                     !write(zonename,'(a4,i2)') 'Zone', m
                     write(zonename, "(a5,i1.1,a1,i4.4)") 'Zone_', igrid, '_', im
@@ -581,8 +582,8 @@ subroutine writeout(fname, index, filetype, datatype)
 
             ! All processors communicate variables to write to the root processor
             if (myrank == 0) then
-              allocate(q(Nx_max,Ny_max,Nz_max,Nvars,Ngrid))
-              allocate(qout(Nx_max,Ny_max,Nz_max,Nvars,Ngrid))
+              allocate(q(Nx_max+1,Ny_max,Nz_max,Nvars,Ngrid))     ! +1: periodic gap column written below
+              allocate(qout(Nx_max+1,Ny_max,Nz_max,Nvars,Ngrid))
               do igrid = 1, Ngrid
                   q(Ifst(igrid):Ilst(igrid),:,Kfst(igrid):Klst(igrid),:,igrid) = qtmp(1:Nxp(igrid),:, &
                   1:Nzp(igrid), :, igrid)
@@ -668,7 +669,7 @@ subroutine writeout(fname, index, filetype, datatype)
 
                   do im = 1,nzones_aux(igrid)
 
-                    m = im + nzones_aux(kk-1)
+                    m = im + nzones_aux(igrid-1)
 
                     !write(zonename,'(a4,i2)') 'Zone', m
                     write(zonename, "(a5,i1.1,a1,i4.4)") 'Zone_', igrid, '_', im
@@ -851,7 +852,7 @@ subroutine writeout(fname, index, filetype, datatype)
 
                     do im = 1,nzones_aux(igrid)
 
-                      m = im + nzones_aux(kk-1)
+                      m = im + nzones_aux(igrid-1)
 
                       write(zonename, "(a5,i1.1,a1,i4.4)") 'Zone_', igrid, '_', im
 

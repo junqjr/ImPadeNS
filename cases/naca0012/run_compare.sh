@@ -8,8 +8,9 @@
 # MPIRUN is the launcher used for both runs (ccc_mprun on Irene, srun on a
 # SLURM machine, "mpirun -np N" elsewhere). It is called inside a job that
 # already has px*pz MPI tasks allocated.
-# Any extra arguments are passed to make_naca0012_case.py
-# (e.g. --px 16 --pz 4 --nz 64 --nsteps 50).
+# Any extra arguments are passed to the case generator, which is
+# make_naca0012_case.py (single O-grid) by default, or
+# make_naca0012_overset.py (O-grid + H-grid) with GEN=overset.
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
@@ -19,7 +20,11 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="${WORK_DIR:-$PWD/naca0012_compare}"
 
-python3 "$HERE/make_naca0012_case.py" -o "$WORK/case" "$@"
+case "${GEN:-single}" in
+    overset) gen="$HERE/make_naca0012_overset.py" ;;
+    *)       gen="$HERE/make_naca0012_case.py" ;;
+esac
+python3 "$gen" -o "$WORK/case" "$@"
 
 for v in legacy opt; do
     exe=$LEGACY; [ "$v" = opt ] && exe=$OPT
