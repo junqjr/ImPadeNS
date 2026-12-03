@@ -640,6 +640,13 @@ subroutine initialize()
        allocate(shockvars(igrid)%muArt_s(n1, n2, n3))
        allocate(shockvars(igrid)%muArt_b(n1, n2, n3))
        allocate(shockvars(igrid)%kArt(n1, n2, n3))
+       ! The sensors/coefficients of a disabled LAD term are never computed
+       ! but are written to the func files: start from zero
+       shockvars(igrid)%shear_sensor = 0.d0
+       shockvars(igrid)%ducros       = 0.d0
+       shockvars(igrid)%muArt_s      = 0.d0
+       shockvars(igrid)%muArt_b      = 0.d0
+       shockvars(igrid)%kArt         = 0.d0
        allocate(shockvars(igrid)%delta(n1, n2, 2, 2))
 
        ! Allocate variables needed for boundary conditions
