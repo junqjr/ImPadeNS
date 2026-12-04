@@ -38,7 +38,9 @@ module runmode_mod
 
      !character(len=*), parameter :: eqn_mode = 'Euler'
      character(len=*), parameter :: eqn_mode = 'NavierStokes'
-     character(len=*), parameter :: wallBC = 'isothermal'
+     ! Wall thermal condition: 'isothermal' (default) or 'adiabatic'.
+     ! Can be set at run time with a file wallbc.inp containing the word.
+     character(len=16) :: wallBC = 'isothermal'
      !character(len=*), parameter :: wallBC = 'adiabatic'
 
 end module runmode_mod

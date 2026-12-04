@@ -809,11 +809,23 @@ subroutine imp_341(iter, ig, n1, n2, n3, dti, foundNaN)
 
     enddo
 
-    call xfilt(n1, n2*n3, q(:,:,:,1), filter_coeff, MPI_X_COMM)
-    call xfilt(n1, n2*n3, q(:,:,:,2), filter_coeff, MPI_X_COMM)
-    call xfilt(n1, n2*n3, q(:,:,:,3), filter_coeff, MPI_X_COMM)
-    call xfilt(n1, n2*n3, q(:,:,:,4), filter_coeff, MPI_X_COMM)
-    call xfilt(n1, n2*n3, q(:,:,:,5), filter_coeff, MPI_X_COMM)
+    ! x filter: xfilt is the periodic (z) filter applied along x, which is only
+    ! valid for grids periodic in x (O-grids). With inflow/outflow x boundaries
+    ! it would mix the outflow state into the inflow points, so use the
+    ! label-aware filter with boundary closures there.
+    if (inoutbdry(ig)%xbc(1) == -200) then
+       call xfilt(n1, n2*n3, q(:,:,:,1), filter_coeff, MPI_X_COMM)
+       call xfilt(n1, n2*n3, q(:,:,:,2), filter_coeff, MPI_X_COMM)
+       call xfilt(n1, n2*n3, q(:,:,:,3), filter_coeff, MPI_X_COMM)
+       call xfilt(n1, n2*n3, q(:,:,:,4), filter_coeff, MPI_X_COMM)
+       call xfilt(n1, n2*n3, q(:,:,:,5), filter_coeff, MPI_X_COMM)
+    else
+       call xfilt_everywhere(n1, n2, n3, q(:,:,:,1), filter_coeff, ig, MPI_X_COMM)
+       call xfilt_everywhere(n1, n2, n3, q(:,:,:,2), filter_coeff, ig, MPI_X_COMM)
+       call xfilt_everywhere(n1, n2, n3, q(:,:,:,3), filter_coeff, ig, MPI_X_COMM)
+       call xfilt_everywhere(n1, n2, n3, q(:,:,:,4), filter_coeff, ig, MPI_X_COMM)
+       call xfilt_everywhere(n1, n2, n3, q(:,:,:,5), filter_coeff, ig, MPI_X_COMM)
+    endif
 
 !    call yfilt_everywhere(n1, n2, n3, q(:,:,:,1), filter_coeff, ig)
 !    call yfilt_everywhere(n1, n2, n3, q(:,:,:,2), filter_coeff, ig)

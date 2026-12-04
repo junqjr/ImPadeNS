@@ -59,6 +59,7 @@ subroutine initialize()
     integer, allocatable :: ggrid_labels(:,:,:,:), gflow_labels(:,:,:,:)
     real, allocatable :: sbDistFuncGlobalStream(:), sbDistFuncGlobalSpan(:)
     logical :: bIsUsingExtFunction
+    logical :: haveWallFile
 
     gridfile    = 10
     metricfile  = 11
@@ -876,6 +877,19 @@ subroutine initialize()
     call MPI_BCAST(useSGSModel,     1, MPI_LOGICAL, 0, MPI_COMM_WORLD, ierr)
     call MPI_BCAST(usebodyforce,     1, MPI_LOGICAL, 0, MPI_COMM_WORLD, ierr)
     call MPI_BCAST(useSlurm,     1, MPI_LOGICAL, 0, MPI_COMM_WORLD, ierr)
+
+    ! Optional wall thermal condition (default: isothermal, value of runmode_mod)
+    if (myrank==0) then
+        inquire(file='wallbc.inp', exist=haveWallFile)
+        if (haveWallFile) then
+            open(unit=inputfile, file='wallbc.inp', form='formatted')
+            read(inputfile,*) wallBC
+            close(inputfile)
+        endif
+        if (wallBC /= 'isothermal' .and. wallBC /= 'adiabatic') stop 'wallbc.inp: use isothermal or adiabatic'
+        write(*,*) ' Wall boundary condition: ', trim(wallBC)
+    endif
+    call MPI_BCAST(wallBC, len(wallBC), MPI_CHARACTER, 0, MPI_COMM_WORLD, ierr)
 
    call MPI_BCAST( Asp, 1, MPI_REAL8, 0, MPI_COMM_WORLD, ierr)
     call MPI_BCAST( Nsp, 1, MPI_INTEGER, 0, MPI_COMM_WORLD, ierr)
