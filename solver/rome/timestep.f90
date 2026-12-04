@@ -814,11 +814,7 @@ subroutine imp_341(iter, ig, n1, n2, n3, dti, foundNaN)
        call xfilt(n1, n2*n3, q(:,:,:,4), filter_coeff, MPI_X_COMM)
        call xfilt(n1, n2*n3, q(:,:,:,5), filter_coeff, MPI_X_COMM)
     else
-       call xfilt_everywhere(n1, n2, n3, q(:,:,:,1), filter_coeff, ig, MPI_X_COMM)
-       call xfilt_everywhere(n1, n2, n3, q(:,:,:,2), filter_coeff, ig, MPI_X_COMM)
-       call xfilt_everywhere(n1, n2, n3, q(:,:,:,3), filter_coeff, ig, MPI_X_COMM)
-       call xfilt_everywhere(n1, n2, n3, q(:,:,:,4), filter_coeff, ig, MPI_X_COMM)
-       call xfilt_everywhere(n1, n2, n3, q(:,:,:,5), filter_coeff, ig, MPI_X_COMM)
+       call xfilt_everywhere_nv(n1, n2, n3, 5, q, filter_coeff, ig, MPI_X_COMM)
     endif
 
 !    call yfilt_everywhere(n1, n2, n3, q(:,:,:,1), filter_coeff, ig)
