@@ -1,0 +1,98 @@
+# Doxygen configuration for ImPadeNS (Doxygen >= 1.9).
+# Only non-default settings are listed. Run from this directory:
+#     doxygen Doxyfile
+# HTML: html/index.html ; PDF manual: make -C latex (needs pdflatex)
+
+#---------------------------------------------------------------------------
+# Project
+#---------------------------------------------------------------------------
+PROJECT_NAME           = "ImPadeNS"
+PROJECT_BRIEF          = "High-order compact finite-difference solver of the compressible Navier-Stokes equations on overset curvilinear grids"
+OUTPUT_DIRECTORY       = .
+FULL_PATH_NAMES        = YES
+STRIP_FROM_PATH        = ..
+OPTIMIZE_FOR_FORTRAN   = YES
+EXTENSION_MAPPING      = f90=FortranFree
+MARKDOWN_SUPPORT       = YES
+TOC_INCLUDE_HEADINGS   = 3
+AUTOLINK_SUPPORT       = YES
+CASE_SENSE_NAMES       = NO
+
+#---------------------------------------------------------------------------
+# What to extract
+#---------------------------------------------------------------------------
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+SORT_MEMBER_DOCS       = NO
+SHOW_USED_FILES        = YES
+
+#---------------------------------------------------------------------------
+# Input
+#---------------------------------------------------------------------------
+INPUT                  = pages ../solver/rome
+FILE_PATTERNS          = *.md *.f90
+RECURSIVE              = NO
+EXCLUDE_PATTERNS       = *_original
+IMAGE_PATH             = images
+USE_MDFILE_AS_MAINPAGE = pages/00_mainpage.md
+
+#---------------------------------------------------------------------------
+# Source browsing and cross references
+#---------------------------------------------------------------------------
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+STRIP_CODE_COMMENTS    = NO
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+REFERENCES_LINK_SOURCE = YES
+VERBATIM_HEADERS       = NO
+
+#---------------------------------------------------------------------------
+# Warnings
+#---------------------------------------------------------------------------
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_LOGFILE           = doxygen_warnings.log
+
+#---------------------------------------------------------------------------
+# HTML
+#---------------------------------------------------------------------------
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+GENERATE_TREEVIEW      = YES
+FULL_SIDEBAR           = NO
+HTML_COLORSTYLE        = LIGHT
+SEARCHENGINE           = YES
+USE_MATHJAX            = YES
+MATHJAX_VERSION        = MathJax_3
+MATHJAX_FORMAT         = chtml
+MATHJAX_EXTENSIONS     = ams
+
+#---------------------------------------------------------------------------
+# LaTeX / PDF
+#---------------------------------------------------------------------------
+GENERATE_LATEX         = YES
+LATEX_OUTPUT           = latex
+USE_PDFLATEX           = YES
+LATEX_BATCHMODE        = YES
+PAPER_TYPE             = a4
+EXTRA_PACKAGES         = amsmath amssymb
+LATEX_EXTRA_STYLESHEET = impadens.sty
+COMPACT_LATEX          = NO
+LATEX_HIDE_INDICES     = NO
+
+#---------------------------------------------------------------------------
+# Graphs (Graphviz)
+#---------------------------------------------------------------------------
+HAVE_DOT               = YES
+CALL_GRAPH             = YES
+CALLER_GRAPH           = YES
+DOT_GRAPH_MAX_NODES    = 60
+MAX_DOT_GRAPH_DEPTH    = 3
+DOT_IMAGE_FORMAT       = svg
+INTERACTIVE_SVG        = YES
+INCLUDE_GRAPH          = NO
+INCLUDED_BY_GRAPH      = NO
+COLLABORATION_GRAPH    = NO

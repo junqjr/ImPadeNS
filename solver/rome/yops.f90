@@ -1,6 +1,12 @@
+!> @file yops.f90
+!! @brief Compact operators along xi^2 (y), local to each rank (y is not split).
+!! @see disc_ops
+
 
 
 !===============================================================
+!> @brief Interpolation along y between rho-nodes and shifted nodes.
+!! @see disc_ops
 subroutine yint(n1, n2, n3, yin, yout, lrflag, fgflag, igrid)
 ! --------------------------------------------------------------
 ! A wrapper subroutine which performs y-direction interpolation.
@@ -80,6 +86,8 @@ end subroutine yint
 
 
 !===============================================================
+!> @brief First derivative along y on the staggered grid.
+!! @see disc_ops
 subroutine yder(n1, n2, n3, yin, yout, lrflag, fgflag, igrid, ds)
 ! --------------------------------------------------------------
 ! A wrapper subroutine which computed 1st derivative in the
@@ -159,6 +167,7 @@ end subroutine yder
 
 
 !===============================================================
+!> @brief Collocated fourth derivative along y (LAD).
 subroutine yder4coll(n1, n2, n3, yin, yout, igrid, ds)
 ! --------------------------------------------------------------
 ! A wrapper for collocated 4th derivative in y-direction.
@@ -203,6 +212,7 @@ end subroutine yder4coll
 
 
 !===============================================================
+!> @brief Compact filter along y with boundary and hole closures.
 subroutine yfilt_everywhere(n1, n2, n3, q, alfa, igrid)
 ! --------------------------------------------------------------
 ! A wrapper subroutine to filter along the y-direction.
@@ -236,6 +246,7 @@ end subroutine yfilt_everywhere
 
 
 !=========================================================
+!> @brief Gaussian filter along y for the LAD coefficients.
 subroutine ygaussfilt(n1, n2, n3, q, igrid)
 ! --------------------------------------------------------
 ! Wrapper to call gaussian filter in y-direction

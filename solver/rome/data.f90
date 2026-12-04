@@ -1,9 +1,14 @@
+!> @file data.f90
+!! @brief Global modules: constants, run parameters, grid / flow / LAD / boundary derived types.
+!! @see nav_data
+
 
 !=======================================================================
 ! Declare all global variables in this file.
 !=======================================================================
 
 !=======================================================================
+!> @brief Numerical constants and sponge parameters (Asp, Nsp).
 module constants_mod
 ! --------------------------------------------------------------------
 
@@ -16,6 +21,7 @@ module constants_mod
 end module
 
 !=======================================================================
+!> @brief Switches and constants of the physical / numerical models (LAD, SGS, body force).
 module models_mod
 ! --------------------------------------------------------------------
 
@@ -33,6 +39,7 @@ module models_mod
 end module models_mod
 
 !=======================================================================
+!> @brief Equation mode (Navier-Stokes / Euler) and wall thermal condition (wallBC, set by wallbc.inp).
 module runmode_mod
 ! --------------------------------------------------------------------
 
@@ -46,6 +53,8 @@ module runmode_mod
 end module runmode_mod
 
 !=======================================================================
+!> @brief Reference values and non-dimensional parameters: Re (acoustic), Pr, Ma, gamma, Sutherland constant, time, dt.
+!! @see form_nondim
 module refsandpar_mod
 ! --------------------------------------------------------------------
 ! Reference parameters in the flow  - Re, Pr etc.
@@ -68,6 +77,7 @@ end module
 
 
 !=======================================================================
+!> @brief Run control: iteration counters, output and restart frequencies, CFL bookkeeping.
 module control_mod
 ! --------------------------------------------------------------------
 !  Main run controlling parameters. 
@@ -99,6 +109,7 @@ module control_mod
 end module
 
 !=======================================================================
+!> @brief Time-integration parameters: RK coefficients, number of implicit sub-iterations (nimp), filter coefficient, nFiltImp.
 module RKpars_mod
 
     integer, parameter :: nrk=3, nimp=3
@@ -115,6 +126,7 @@ end module RKpars_mod
 !=======================================================================
 
 !=======================================================================
+!> @brief File units and restart / output indices.
 module filemanager_mod
 ! --------------------------------------------------------------------
 ! Variables for file management.
@@ -136,6 +148,7 @@ end module filemanager_mod
 
 
 !=======================================================================
+!> @brief Process grid (px, pz), local sizes Nxp, Nyp, Nzp, rank.
 module mpidefs_mod
 ! --------------------------------------------------------------------
 !  MPI parameters like number of processors (px,py,pz) and number of
@@ -169,6 +182,8 @@ end module mpidefs_mod
 
 
 !=======================================================================
+!> @brief Type grid (coordinates, metrics, Christoffel symbols, labels, tscheme) and the array grids(ig).
+!! @see grid, form_metrics
 module griddefs_mod
 ! --------------------------------------------------------------------
 ! Variables realted to the grid are stored here.
@@ -249,6 +264,8 @@ end module griddefs_mod
 
 
 !=======================================================================
+!> @brief Type flow (qvec, BDF2 history dqnm1, sponge reference qref, SGS fields) and the array flowvars(ig).
+!! @see form_vars
 module conservedvars_mod
 ! --------------------------------------------------------------------
 ! The conserved flow variables.
@@ -267,6 +284,8 @@ end module conservedvars_mod
 
 
 !=======================================================================
+!> @brief Type shocks (LAD coefficients and sensors, grid steps) and the array shockvars(ig).
+!! @see form_lad
 module artificialProps_mod
 ! --------------------------------------------------------------------
 ! Artificial fluid properties used for shock capturing etc.
@@ -286,6 +305,8 @@ end module artificialProps_mod
 
 
 !=======================================================================
+!> @brief Type boundary (BC codes, boundary states, sponge extents) and the array inoutbdry(ig).
+!! @see bcs
 module bcs_mod
 ! --------------------------------------------------------------------
 ! Mean flow quantities that are prescribed at the boundaries
@@ -328,6 +349,7 @@ end module bcs_mod
 
 
 !=======================================================================
+!> @brief Parameters of the inflow disturbances.
 module inflowpars_mod
 ! --------------------------------------------------------------------
 ! Parameters for specifying inflow turbulence.
@@ -341,6 +363,8 @@ module inflowpars_mod
 end module inflowpars_mod
 
 !=======================================================================
+!> @brief Coefficients of the compact midpoint interpolation.
+!! @see disc_int
 module intcoeffs_mod
 ! --------------------------------------------------------------------
 ! Coefficients for interpolation (midpoint).
@@ -357,6 +381,8 @@ end module intcoeffs_mod
 
 
 !=======================================================================
+!> @brief Coefficients of the compact first and fourth derivatives.
+!! @see disc_der
 module dercoeffs_mod
 ! --------------------------------------------------------------------
 ! Coefficients for derivative (pade).
@@ -389,6 +415,8 @@ end module probedijk_mod
 
 
 !=======================================================================
+!> @brief Hermite / Lagrange interpolation settings and stencils.
+!! @see ov_hermite
 module interpcoeffs_mod
 ! --------------------------------------------------------------------
 ! Parameters required to perform Hermite interpoltion
@@ -405,6 +433,8 @@ end module interpcoeffs_mod
 
 
 !=======================================================================
+!> @brief Type interp (donors, interpolation coordinates, communication lists) and the array interpinfo(ig).
+!! @see overset
 module interp_mod
 ! --------------------------------------------------------------------
 ! Donor information for interpolation.
@@ -430,6 +460,8 @@ end module interp_mod
 
 
 !=======================================================================
+!> @brief Coefficients of the Gaussian filter.
+!! @see disc_gauss
 module gaussfilt_mod
 ! --------------------------------------------------------------------
 ! Coefficients for Gaussian filter

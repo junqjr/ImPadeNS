@@ -1,3 +1,7 @@
+!> @file rwrestart.f90
+!! @brief Restart files: write, read, gather / scatter over the x-z process grid.
+!! @see io_out
+
 
 module restart_mod
     use griddefs_mod
@@ -16,6 +20,7 @@ return
 end subroutine restart_init
 
 
+!> @brief Writes rstfile.NNN: q, BDF2 history dqnm1, sponge reference qref and boundary states, gathered on rank 0.
 subroutine write_restart()
     use restart_mod
     implicit none
@@ -146,6 +151,7 @@ end subroutine write_restart
 
 
 
+!> @brief Reads rstfile.irst and scatters it over the ranks.
 subroutine read_restart()
 
     use restart_mod

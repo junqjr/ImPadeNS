@@ -1,3 +1,7 @@
+!> @file wallBC.f90
+!! @brief Explicit wall condition helper (not used in the current time loop).
+!! @see bc_wall
+
 
 !===================================================================
 subroutine wallBCy(ig, n1, n2, n3, q, bc, g_11, g_22, g_12, g_33, xbdry, zbdry)

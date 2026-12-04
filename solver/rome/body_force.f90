@@ -1,3 +1,9 @@
+!> @file body_force.f90
+!! @brief Plasma-actuator type body force used to trip the boundary layers.
+!! @see form_bodyforce
+
+!> @brief Adds the tripping body force to the momentum equations.
+!! @see form_bodyforce
 subroutine body_force(ig,n1, n2, n3, q, qflux, g11, g22, g12, g33, g_11, g_22, g_12, g_33, &
                      xbdry, ybdry, zbdry, x, y, dydx)
 

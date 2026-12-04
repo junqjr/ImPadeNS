@@ -1,3 +1,7 @@
+!> @file tridiagonal.f90
+!! @brief Serial and distributed (partition / reduced-system) tridiagonal solvers, periodic and non-periodic.
+!! @see disc_solvers
+
 
 !==========================================================================
 ! A set of wrapper routines for calling new tridiagonal solvers 
@@ -6,6 +10,7 @@
 ! R. Bhaskaran, December 26th, 2008
 ! -------------------------------------------------------------------------
 
+!> @brief Distributed periodic tridiagonal solver for many lines.
 subroutine MPI_triPeriodicM(a, b, c, r, n, lot, icomm)
 
     implicit none
@@ -27,6 +32,7 @@ end subroutine MPI_triPeriodicM
 
 
 
+!> @brief Distributed tridiagonal solver (partition method) for many lines.
 subroutine MPI_triDiagonalM(a, b, c, r, n, lot, icomm)
 
     implicit none
@@ -386,6 +392,7 @@ end subroutine tridiagonal_serial
 
 
 !=======================================================================
+!> @brief LU factorization of a distributed tridiagonal system (reused for many right-hand sides).
 subroutine MPI_triDiagonalLU(a, b, c, s1, s2, rbuf, n, ng, icomm)
     real a(n), b(n), c(n)
     real s1(n), s2(n), rbuf(5*ng)
@@ -463,6 +470,7 @@ end
 
 
 !=======================================================================
+!> @brief Solve with the factors of MPI_triDiagonalLU.
 subroutine MPI_triLUSolveM(a, b, c, s1, s2, rbuf, r, n, lot, ng, icomm, ibc)
     real a(n), b(n), c(n), r(lot,n)
     real s1(n), s2(n), rbuf(5*ng)
@@ -567,6 +575,7 @@ end
 
 
 !=======================================================================
+!> @brief LU factorization of a distributed periodic tridiagonal system.
 subroutine MPI_triPeriodicLU(a, b, c, s1, s2, n, icomm)
     real a(n), b(n), c(n)
     real s1(n), s2(n)
@@ -642,6 +651,7 @@ end
 
 
 !=======================================================================
+!> @brief Solve with the factors of MPI_triPeriodicLU.
 subroutine MPI_triLUPeriodicSolveM(a, b, c, r, s1, s2, n, lot, icomm)
         real a(n), b(n), c(n), r(lot,n)
         real s1(n), s2(n)

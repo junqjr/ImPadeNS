@@ -1,6 +1,11 @@
+!> @file update_timestep.f90
+!! @brief CFL-based time step (convective and diffusive limits, including the LAD coefficients).
+!! @see time_step
+
 !=======================================================================
 ! This routine computes the maximum CFL
 !=======================================================================
+!> @brief Computes the convective and diffusive CFL numbers and the admissible time step of each block.
 subroutine eval_timestep()
 
     use griddefs_mod

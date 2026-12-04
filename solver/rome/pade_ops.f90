@@ -1,5 +1,11 @@
+!> @file pade_ops.f90
+!! @brief Coefficients of all compact schemes and the serial line operators (interpolation, derivative, 4th derivative, filter) with label-based boundary closures.
+!! @see spatial
+
 
 !=======================================================================
+!> @brief Sets the coefficients of all compact schemes: midpoint interpolation, staggered first derivative, collocated 4th derivative, and their boundary closures.
+!! @see disc_int, disc_der, disc_d4
 subroutine padecoeffs_init()
     use intcoeffs_mod
     use dercoeffs_mod
@@ -191,6 +197,8 @@ end subroutine padecoeffs_init
 
 
 !=======================================================================
+!> @brief Compact midpoint interpolation along lines (serial), with label-based boundary closures and holes.
+!! @see disc_int
 subroutine pade_int(n, lot, g, dg, lrflag, pnflag, node_labels, haveHoles)
 
     use intcoeffs_mod
@@ -465,6 +473,8 @@ end subroutine pade_int
 
 
 !=======================================================================
+!> @brief Compact staggered first derivative along lines (serial).
+!! @see disc_der
 subroutine pade_der(n, lot, g, dg, lrflag, pnflag, node_labels, ds, haveHoles)
 
     use dercoeffs_mod
@@ -772,6 +782,8 @@ end subroutine pade_der
 
 
 !=======================================================================
+!> @brief Compact collocated fourth derivative along lines (serial), for the LAD coefficients.
+!! @see disc_d4
 subroutine pade_der4coll(n, lot, g, dg, pnflag, node_labels, ds, haveHoles)
 ! ----------------------------------------------------------------------
 ! This subroutine computes 4th order collocated derivative using
@@ -942,6 +954,8 @@ end subroutine pade_der4coll
 ! sixth order pade filter. -.5 < alfa < .5 is the filter strength. 
 ! alfa = -.5 is the strongest, alfa = .5 is no filtering
 !
+!> @brief Sixth-order compact low-pass filter along lines with Visbal-Gaitonde boundary filters (serial).
+!! @see disc_filter
 subroutine pade_filt_everywhere(n, lot, g, alfa, pnflag, node_labels)
 
     implicit none

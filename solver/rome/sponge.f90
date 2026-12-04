@@ -1,3 +1,7 @@
+!> @file sponge.f90
+!! @brief Sponge (damping) terms near i- and j-boundaries.
+!! @see bc_sponge
+
 
 
 ! This subroutine applies an sponge for specification
@@ -5,6 +9,8 @@
 ! receptivity calculation).
 
 !===============================================================
+!> @brief Sponge term sigma (q - q_ref) near an i-boundary, sigma = Asp (distance / width)^Nsp.
+!! @see bc_sponge
 subroutine Isponge(n1, n2, n3, n1beg, n1end, sponge, q, qsp, g_11, g_12, g_22, g_33, Jac)
 ! --------------------------------------------------------------
 ! Apply sponge term at i-boundaries.  n1beg is the first point
@@ -105,6 +111,8 @@ end subroutine Isponge
 ! at n2beg) and n2end is the point where the sponge is 
 ! strongest.
 !===============================================================
+!> @brief Sponge term near a j-boundary (Asp = 20, Nsp = 4 hard-wired).
+!! @see bc_sponge
 subroutine Jsponge(n1, n2, n3, n2beg, n2end, sponge, q, qsp, g_11, g_12, g_22, g_33, Jac)
 
     implicit none

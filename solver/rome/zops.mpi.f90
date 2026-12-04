@@ -1,6 +1,12 @@
+!> @file zops.mpi.f90
+!! @brief Compact operators along the span (z), distributed over MPI_Z_COMM.
+!! @see disc_ops
+
 ! Wrapper zops routines.
 ! z-direction has to be periodic.
 
+!> @brief Interpolation along the span between rho- and w-nodes (periodic).
+!! @see disc_ops
 subroutine zint(n1, n2, n3, zin, zout, lrflag, igrid, icomm)
 
      implicit none
@@ -26,6 +32,8 @@ return
 end subroutine zint
 
 
+!> @brief First derivative along the span (periodic).
+!! @see disc_ops
 subroutine zder(n1, n2, n3, zin, zout, lrflag, igrid, ds, icomm)
 
      implicit none
@@ -53,6 +61,7 @@ end subroutine zder
 
 
 !=====================================================================
+!> @brief Collocated fourth derivative along the span (needs at least 5 planes per rank).
 subroutine zder4coll(n1, n2, n3, zin, zout, igrid, ds, icomm)
 ! --------------------------------------------------------------------
 ! Wrapper for collocated 4th derivative in x-direction.
@@ -99,6 +108,7 @@ end subroutine zder4coll
 
 
 !=========================================================
+!> @brief Gaussian filter along the span for the LAD coefficients.
 subroutine zgaussfilt(n1, n2, n3, q, igrid, icomm)
 ! --------------------------------------------------------
 ! Wrapper for applying gaussian filter in z-direction.
@@ -338,6 +348,8 @@ end subroutine zdirder
 !  around i=imid (global value) and alfa-->0.5 as i moves away from
 !  imid, with alfa reaching 0.5 at isize
 !=======================================================================
+!> @brief Periodic compact filter (used along z, and along x on periodic implicit blocks through xfilt).
+!! @see disc_filter
 subroutine zfilt(lot, n, g, alfa, icomm)
     use intcoeffs_mod
     implicit none

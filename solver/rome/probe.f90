@@ -1,3 +1,6 @@
+!> @file probe.f90
+!! @brief Time-series probes.
+
 subroutine probe()
 
   use cgns

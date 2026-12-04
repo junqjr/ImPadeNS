@@ -1,5 +1,10 @@
+!> @file simulate.f90
+!! @brief Time loop: time step, outputs, restarts, NaN handling.
+!! @see time_step
+
 
 !=======================================================================
+!> @brief Main time loop: time step, outputs, restart files, wall-clock limit.
 subroutine simulate()
 
     use mpicomms_mod 
