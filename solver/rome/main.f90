@@ -1,3 +1,7 @@
+!> @file main.f90
+!! @brief Program entry point: initialization (MPI, coefficients, inputs) and the time loop.
+!! @see navigation
+
  
 ! ***********************************************************************
 program main
@@ -29,6 +33,7 @@ end program main
 
 
 
+!> @brief Calls all initialization routines in order (MPI, I/O, coefficients, inputs, time integrator, restart).
 subroutine initialize_main()
     implicit none
 

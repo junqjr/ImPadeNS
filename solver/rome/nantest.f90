@@ -1,5 +1,9 @@
+!> @file nantest.f90
+!! @brief NaN detection.
+
 
 !========================================================================
+!> @brief Sets haveNaN if the array contains a NaN.
 subroutine nanDetect(lot, q, haveNaN)
 ! -----------------------------------------------------------------------
 ! Purpose: Test the array q(lot) for NaNs. Works with ifort and gfortran

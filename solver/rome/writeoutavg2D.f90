@@ -1,4 +1,9 @@
+!> @file writeoutavg2D.f90
+!! @brief Span-averaged 2-D CGNS output.
+!! @see io_out
+
 !=======================================================================
+!> @brief Span-averaged CGNS output; skipped when ngrid /= 2.
 subroutine writeoutavg2D(fname, index, filetype, datatype)
 ! ----------------------------------------------------------------------
 ! Subroutine for writing grid and solution files using serial I/O.

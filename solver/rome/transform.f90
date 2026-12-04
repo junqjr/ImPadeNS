@@ -1,3 +1,6 @@
+!> @file transform.f90
+!! @brief Conversions between contravariant, covariant and Cartesian components of vectors and tensors.
+
 
 !=======================================================================
 !  Transforms the contravariant variables to the physical variable
@@ -94,6 +97,7 @@ end subroutine vec_c_to_c
 
 
 !=======================================================================
+!> @brief Contravariant to Cartesian vector components.
 subroutine vec_cont_to_cart(n1, n2, n3, a, dydx, g_33)
 ! ----------------------------------------------------------------------
 ! Transforms a contravariant vector a^i to Cartesian coordinates
@@ -130,6 +134,7 @@ end subroutine vec_cont_to_cart
 
 
 !=======================================================================
+!> @brief Covariant to Cartesian vector components.
 subroutine vec_cov_to_cart(n1, n2, n3, a, g11, g22, g12, g33, dydx, g_33)
 ! ----------------------------------------------------------------------
 ! Transforms a covariant vector a_i to Cartesian coordinates
@@ -156,6 +161,7 @@ end subroutine vec_cov_to_cart
 
 
 !=======================================================================
+!> @brief Cartesian to covariant vector components.
 subroutine vec_cart_to_cov(n1, n2, n3, a, dydx, g_33)
 ! ----------------------------------------------------------------------
 ! Transforms a Cartesian vector to its covariant components
@@ -189,6 +195,7 @@ end subroutine vec_cart_to_cov
 
 
 !=======================================================================
+!> @brief Cartesian to contravariant vector components.
 subroutine vec_cart_to_cont(n1, n2, n3, a, g11, g12, g22, g33, dydx, g_33)
 ! ----------------------------------------------------------------------
 ! Transforms a Cartesian vector to its contravariant components
@@ -218,6 +225,7 @@ end subroutine vec_cart_to_cont
 
 
 !=======================================================================
+!> @brief Contravariant to Cartesian components of a symmetric tensor.
 subroutine tens_cont_to_cart(n1, n2, n3, sij, dydx, g_33)
 ! ----------------------------------------------------------------------
 ! Transforms a second order symmetric contravariant tensor s^ij to 

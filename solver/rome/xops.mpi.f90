@@ -1,5 +1,11 @@
+!> @file xops.mpi.f90
+!! @brief Compact operators along xi^1 (x): interpolation, derivative, 4th derivative, filters; distributed over MPI_X_COMM.
+!! @see disc_ops
+
 
 !=====================================================================
+!> @brief Interpolation along x between rho-nodes and shifted nodes (L: to i-1/2, R: to i).
+!! @see disc_ops
 subroutine xint(n1, n2, n3, xin, xout, lrflag, fgflag, igrid, icomm)
 ! --------------------------------------------------------------------
 ! Wrapper for x-direction interpolation.
@@ -98,6 +104,8 @@ end subroutine xint
 
 
 !========================================================================
+!> @brief First derivative along x on the staggered grid (L / R as in xint).
+!! @see disc_ops
 subroutine xder(n1, n2, n3, xin, xout, lrflag, fgflag, igrid, ds, icomm)
 ! -----------------------------------------------------------------------
 ! Wrapper for computing x-direction derivative.
@@ -194,6 +202,7 @@ end subroutine xder
 
 
 !=====================================================================
+!> @brief Collocated fourth derivative along x (LAD).
 subroutine xder4coll(n1, n2, n3, xin, xout, igrid, ds, icomm)
 ! --------------------------------------------------------------------
 ! Wrapper for collocated 4th derivative in x-direction.
@@ -255,6 +264,8 @@ end subroutine xder4coll
 
 
 !=====================================================================
+!> @brief Compact filter along x with boundary and hole closures (label aware).
+!! @see disc_filter
 subroutine xfilt_everywhere(n1, n2, n3, q, alfa, igrid, icomm)
 ! --------------------------------------------------------------------
 ! Wrapper for x-direction filter.
@@ -308,6 +319,7 @@ end subroutine xfilt_everywhere
 
 
 !=========================================================
+!> @brief Gaussian filter along x for the LAD coefficients.
 subroutine xgaussfilt(n1, n2, n3, q, igrid, icomm)
 ! --------------------------------------------------------
 ! Wrapper to apply gaussian filter in x-direction

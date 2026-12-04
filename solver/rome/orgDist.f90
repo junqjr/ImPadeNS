@@ -1,3 +1,6 @@
+!> @file orgDist.f90
+!! @brief Organised inflow disturbances (optional).
+
 
 !====================================================================
 subroutine orgDist(ny, nz, x, y, z, umean, vmean, time, dq)

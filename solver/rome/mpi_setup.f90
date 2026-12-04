@@ -1,5 +1,11 @@
+!> @file mpi_setup.f90
+!! @brief 2-D (x,z) Cartesian process grid and the x, z and xz communicators.
+!! @see grid_decomp
+
  
 !=======================================================================
+!> @brief Communicators MPI_X_COMM, MPI_Z_COMM, MPI_XZ_COMM and neighbour ranks.
+!! @see grid_decomp
 module mpicomms_mod
     use mpidefs_mod
     integer :: MPI_X_COMM, MPI_Z_COMM, MPI_XZ_COMM
@@ -11,6 +17,7 @@ end module mpicomms_mod
 
 
 !=======================================================================
+!> @brief Creates the px x pz process grid and the MPI_X_COMM, MPI_Z_COMM and MPI_XZ_COMM communicators.
 subroutine mpiinit()
 !  Call the initialization routines and initialize the process grid
 !  in the x-z plane

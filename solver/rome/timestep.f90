@@ -1,5 +1,11 @@
+!> @file timestep.f90
+!! @brief Time integrators: global step (timestep), explicit low-storage RK3 (rk3, rk45) and implicit BDF2 / Beam-Warming (imp_341).
+!! @see timeint
+
 ! Initialize some of the variables required for time stepping
 ! esp. the RK-CN time integration coefficients
+!> @brief Sets the coefficients of the low-storage RK3 scheme (gamma, zeta, stage times).
+!! @see time_rk3
 subroutine timestep_init()
     use RKpars_mod
     use filemanager_mod
@@ -36,6 +42,8 @@ end subroutine timestep_init
 
 
 !=======================================================================
+!> @brief One global time step: explicit blocks (rk3), implicit blocks (imp_341), then the overset exchange (Interface).
+!! @see time_step
 subroutine timestep(iter, foundNaN)
 
     use conservedvars_mod
@@ -230,6 +238,8 @@ end subroutine timestep
 
 !=======================================================================
 ! RK3 time stepping..
+!> @brief Low-storage third-order Runge-Kutta step of one explicit block, with sponges, inflow/outflow conditions and filtering.
+!! @see time_rk3
 subroutine rk3(iter, ig, n1, n2, n3, du_x0, du_xN, du_x0_old, du_xN_old, dte, foundNaN)
     use conservedvars_mod
     use artificialProps_mod
@@ -423,6 +433,7 @@ end subroutine rk3
 
 !=======================================================================
 ! R45 time stepping..
+!> @brief Low-storage fourth-order Runge-Kutta step (alternative explicit integrator).
 subroutine rk45(iter, ig, n1, n2, n3, du_x0, du_xN, du_x0_old, du_xN_old, dte, foundNaN)
     use conservedvars_mod
     use artificialProps_mod
@@ -629,6 +640,8 @@ end subroutine rk45
 !  ig == Grid number
 !  n1, n2, n3 == Grid size
 !  iter, dt == Iteration number and time step
+!> @brief Implicit BDF2 step with nimp Newton-like sub-iterations; each sub-iteration builds the RHS and calls implicitsolve.
+!! @see time_bdf2
 subroutine imp_341(iter, ig, n1, n2, n3, dti, foundNaN)
 
     use RKpars_mod

@@ -1,3 +1,7 @@
+!> @file interface.f90
+!! @brief Overset exchange between grid blocks with 4th-order Hermite interpolation (Delfs).
+!! @see overset
+
 
 ! ------------------------------------------------------------------
 ! Subroutines in this file enable exchange of information at the 
@@ -10,6 +14,8 @@
 
 
 !===================================================================
+!> @brief Builds the send / receive lists of the overset exchange from interp.dat (first call only).
+!! @see ov_algorithm
 subroutine interface_init()
 ! ------------------------------------------------------------------
 
@@ -99,6 +105,8 @@ end subroutine interface_init
 
 
 !===================================================================
+!> @brief Overset exchange: physical variables and index-space gradients at rho-nodes, Hermite interpolation, conversion back to conserved staggered variables.
+!! @see ov_algorithm
 subroutine Interface()
 ! ------------------------------------------------------------------
 
@@ -365,6 +373,8 @@ end subroutine Interface
 
 
 !=========================================================================
+!> @brief Evaluates the 4th-order Hermite interpolant at all receiver points owned by donor cells of this rank and sends the values to the receiving ranks.
+!! @see ov_hermite
 subroutine HermiteInterpolate()
 ! ------------------------------------------------------------------------
 ! Perform Hermite interpolation.
@@ -537,6 +547,8 @@ end subroutine HermiteInterpolate
 
 
 !===================================================================
+!> @brief The 12 weights (value, d/dxi, d/deta at 4 corners) of the symmetric 4th-order Hermite interpolation (Delfs, formula 16).
+!! @see ov_hermite
 Subroutine Hermite_u4_coeff(xi, eta, coeff)
 ! ------------------------------------------------------------------
 ! Returns the 12 coefficients for symmetric 4th order Hermite

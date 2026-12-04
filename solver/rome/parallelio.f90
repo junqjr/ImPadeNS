@@ -1,3 +1,6 @@
+!> @file parallelio.f90
+!! @brief Helpers for parallel I/O (buffers, byte swapping).
+
 
 !====================================================================
 module parallelio_mod

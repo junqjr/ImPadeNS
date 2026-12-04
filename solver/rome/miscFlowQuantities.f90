@@ -1,6 +1,10 @@
+!> @file miscFlowQuantities.f90
+!! @brief Derived flow quantities (unit vectors along gradients for LAD, vorticity, CFL...) and tensor magnitudes.
+
 
 
 !=========================================================================================
+!> @brief Evaluates a named derived flow quantity (unit vectors along density / temperature gradients, vorticity, CFL...).
 subroutine evalFlowQuantity(ig, n1, n2, n3, ndof, q, flowQ, Qname, dx, &
                             g11, g22, g12, g33, g_11, g_22, g_12, g_33, Jac, dydx, &
                             c111, c112, c122, c211, c212, c222)
@@ -426,6 +430,7 @@ end subroutine evalFlowQuantity
 ! Finds the magnitude of a 2nd-order contravariant tensor s^ij at the
 ! rho-node
 !=======================================================================
+!> @brief Magnitude of a second-order tensor given in contravariant components.
 subroutine tensor_magnitude(n1, n2, n3, Sij, S, g_11, g_12, g_22, g_33)
     implicit none
 

@@ -1,5 +1,11 @@
+!> @file initialize.f90
+!! @brief Reads all input files, distributes the grids over the ranks, allocates the per-block data and sets the initial field.
+!! @see grid_files, io
+
 
 !===========================================================================================
+!> @brief Reads parameters.inp, stagrid.dat, flags.dat, interp.dat, metrics.dat, sponge and wall settings, and the initial or restart field; allocates per-block data.
+!! @see grid_files
 subroutine initialize()
 ! ------------------------------------------------------------------------------------------
 ! This routine reads in input files and initializes the simulation

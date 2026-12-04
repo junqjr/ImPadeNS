@@ -1,3 +1,7 @@
+!> @file writeout_CGNS_full.f90
+!! @brief 3-D CGNS output of the solution, LAD sensors and grid (2-block layout).
+!! @see io_out
+
 !=======================================================================
 module output_CGNS_mod
 
@@ -95,6 +99,7 @@ end module
 !
 
 !=======================================================================
+!> @brief CGNS output (flow field, LAD functions, grid); skipped when ngrid /= 2.
 subroutine writeout(fname, index, filetype, datatype)
 ! ----------------------------------------------------------------------
 ! Subroutine for writing grid and solution files using serial I/O.

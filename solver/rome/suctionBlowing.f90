@@ -1,3 +1,6 @@
+!> @file suctionBlowing.f90
+!! @brief Wall suction / blowing disturbance (optional).
+
 !==============================================================
 subroutine suctionBlowing(n1, n3, xbdry, ybdry, zbdry, vwall, g_22)
 ! ------------------------------------------------------------

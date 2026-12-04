@@ -1,3 +1,7 @@
+!> @file rhs_aux.f90
+!! @brief Primitive variables, velocity interpolation and derivatives used by the RHS.
+!! @see formulation
+
 
 !=======================================================================
 ! Auxiliary subroutines for calculating the RHS (fluxes).
@@ -8,6 +12,7 @@ end module rhsaux_mod
 
 
 !=======================================================================
+!> @brief Pressure (times sqrt(g)), temperature and contravariant velocities at their nodes from the conserved variables.
 subroutine eval_primvars(n1, n2, n3, q, p, T, u, gamma, g_11, g_22, g_12, g_33, ig)
 ! ----------------------------------------------------------------------
 ! Subroutine for evaluating primitive variables from conserved variables
@@ -96,6 +101,7 @@ end subroutine eval_primvars
 
 
 !=======================================================================
+!> @brief Derivatives du^i/dxi^j of the contravariant velocities at the nodes needed by the stress tensor.
 subroutine velders(n1, n2, n3, u, du, divu, dxyz, ig)
 ! ----------------------------------------------------------------------
 ! Subroutine to evaluate derivatives of the velocity field
@@ -129,6 +135,7 @@ end subroutine velders
 
 
 !=======================================================================
+!> @brief Viscosity coefficient interpolated to the stress nodes.
 subroutine mubyre(n1, n2, n3, muatrho, mu, ig)
 ! ----------------------------------------------------------------------
 ! Subroutine to calculate the coefficient of viscosity mu/Re at
@@ -162,6 +169,7 @@ end subroutine mubyre
 
 
 !=======================================================================
+!> @brief Interpolates the contravariant velocities to all node types (rho, corner, edges).
 subroutine velint(n1, n2, n3, u, uint, ig)
 ! ----------------------------------------------------------------------
 ! Subroutine to interpolate the velocity field - stored in uvwint

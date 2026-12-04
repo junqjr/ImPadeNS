@@ -1,3 +1,6 @@
+!> @file polydiagonal.f90
+!! @brief General banded solvers.
+
 subroutine polydiagonal(nd,A,R,n,lot,nper,b)
 
   implicit none

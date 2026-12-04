@@ -1,9 +1,14 @@
+!> @file inout.f90
+!! @brief Inflow / outflow boundary conditions: supersonic inflow and outflow, Riemann invariants, Giles.
+!! @see bcs
+
 
 
 !===============================================================
 !  Inflow boundary conditions based on Giles' 1-D unsteady formulation
 !===============================================================
 
+!> @brief Giles non-reflecting inflow (not called in the current RK loop).
 subroutine GilesInBCx(ig, n1, n2, n3, q, qnew, u_x0, du_x0, du_x0_old, xbc, &
                     g_11, g_22, g_12, g_33, Jac, fac)
 
@@ -175,6 +180,7 @@ end subroutine GilesInBCx
 !   Exit boundary conditions based on Giles' 1-D unsteady formulation
 !===============================================================
 
+!> @brief Giles non-reflecting outflow (not called in the current RK loop).
 subroutine GilesOutBCx(ig, n1, n2, n3, q, qnew, u_xN, du_xN, du_xN_old, xbc, &
                     g_11, g_22, g_12, g_33, Jac, fac)
 
@@ -354,6 +360,7 @@ end subroutine GilesOutBCx
 !=============================================================== 
 !   Boundary conditions based on Riemann invariants
 !===============================================================
+!> @brief Characteristic (Riemann invariant) inflow / outflow in x (not called in the current RK loop).
 subroutine RiemannBCx(ig, n1, n2, n3, q, u0, uN, du0, du0_old, bc, &
                      g11, g22, g12, g33, g_11, g_22, g_12, g_33, Jac, dydx, otime, fac)
 
@@ -690,6 +697,7 @@ end subroutine RiemannBCx
 !=============================================================== 
 !   Boundary conditions based on Riemann invariants
 !===============================================================
+!> @brief Characteristic (Riemann invariant) boundary in y (not called in the current RK loop).
 subroutine RiemannBCy(ig, n1, n2, n3, q, u0, uN, bc, &
                      g11, g22, g12, g33, g_11, g_22, g_12, g_33, Jac, dydx, otime, fac)
 
@@ -1074,6 +1082,8 @@ end subroutine RiemannInvariants
 
 
 !=====================================================================
+!> @brief Supersonic inflow (xbc = 200): imposes rho, velocity and pressure of the stored inflow column at i = 1.
+!! @see bc_x
 subroutine supersonicInflowBCx(ig, n1, n2, n3, q, u0, uN, bc, &
            g11, g22, g12, g33, g_11, g_22, g_12, g_33, Jac, dydx)
 ! --------------------------------------------------------------------
@@ -1196,6 +1206,8 @@ end subroutine supersonicInflowBCx
 
 
 !=====================================================================
+!> @brief Supersonic outflow (xbc = 400): zeroth-order extrapolation of q at i = N.
+!! @see bc_x
 subroutine supersonicOutflowBCx(ig, n1, n2, n3, q, bc, g11, g22, g12, g33, g_11, g_22, g_12, g_33, Jac, dydx)
 ! --------------------------------------------------------------------
 
