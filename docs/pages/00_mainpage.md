@@ -6,14 +6,14 @@ Its main features:
 
 | Ingredient | Method | Page |
 |---|---|---|
-| Equations | strong conservation form in general curvilinear coordinates, contravariant velocity components, Christoffel source terms | @ref formulation |
-| Grid | staggered (rho-, u-, v-, w-, corner nodes), multiple blocks, hole and segment labels | @ref grid |
-| Space | 6th-order compact (Padé) interpolation and differentiation, compact low-pass filters | @ref spatial |
-| Shocks | localized artificial diffusivity (LAD-D2-0: bulk viscosity + conductivity, Ducros sensor) | @ref form_lad |
-| Time, near walls | implicit BDF2 with Newton sub-iterations; Beam–Warming approximate factorization, diagonalized in x/z, block-pentadiagonal with thin-layer viscous Jacobian in y | @ref timeint |
-| Time, elsewhere | low-storage 3rd-order Runge–Kutta | @ref time_rk3 |
-| Multi-block | overset O-grid / H-grid, 4th-order Hermite interpolation of the physical variables | @ref overset |
-| Parallelism | 2-D decomposition in x and z (y never split), distributed compact line solvers | @ref grid_decomp, @ref disc_solvers |
+| Equations | strong conservation form in general curvilinear coordinates, contravariant velocity components, Christoffel source terms | @ref formulation "Equations" |
+| Grid | staggered (rho-, u-, v-, w-, corner nodes), multiple blocks, hole and segment labels | @ref grid "Grids" |
+| Space | 6th-order compact (Padé) interpolation and differentiation, compact low-pass filters | @ref spatial "Spatial schemes" |
+| Shocks | localized artificial diffusivity (LAD-D2-0: bulk viscosity + conductivity, Ducros sensor) | @ref form_lad "LAD" |
+| Time, near walls | implicit BDF2 with Newton sub-iterations; Beam–Warming approximate factorization, diagonalized in x/z, block-pentadiagonal with thin-layer viscous Jacobian in y | @ref timeint "Time integration" |
+| Time, elsewhere | low-storage 3rd-order Runge–Kutta | @ref time_rk3 "RK3" |
+| Multi-block | overset O-grid / H-grid, 4th-order Hermite interpolation of the physical variables | @ref overset "Overset grids" |
+| Parallelism | 2-D decomposition in x and z (y never split), distributed compact line solvers | @ref grid_decomp "Decomposition", @ref disc_solvers "line solvers" |
 
 # Where to start {#main_start}
 
