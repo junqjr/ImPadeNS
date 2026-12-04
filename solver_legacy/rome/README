@@ -1,0 +1,4 @@
+#!/bin/bash
+
+#Modules to load on the Irene computer (rome and skl  architectures)
+module load inteloneapi/24.2.0  mpi/intelmpi/24.2.0 mkl/24.2.0
