@@ -11,3 +11,6 @@
 \newunicodechar{≠}{\ensuremath{\neq}}
 \newunicodechar{·}{\ensuremath{\cdot}}
 \newunicodechar{ρ}{\ensuremath{\rho}}
+% Doxygen marks allowed line breaks inside identifiers and URLs with \+, which
+% prints a small return arrow at the break; break without the arrow instead.
+\AtBeginDocument{\renewcommand{\+}{\discretionary{}{}{}}}

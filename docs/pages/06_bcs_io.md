@@ -6,7 +6,7 @@
 
 Walls exist only at \f$ j = \tfrac12 \f$ (`ybc(1) = 0`) of an **implicit** block: the RK3 path has no wall condition. They are imposed in two places:
 
-- **In the implicit y-sweep** (`yADIsweep`, @ref time_wall): no-slip for the three momentum components, and an isothermal or adiabatic energy row.
+- **In the implicit y-sweep** (`yADIsweep`, @ref time_wall "Wall rows"): no-slip for the three momentum components, and an isothermal or adiabatic energy row.
 - **In the flux evaluation.** \f$ \rho u^2 \f$ is zero at the wall v-node. The one-sided boundary closures of the operators use the wall-side labels (1, 2, 3).
 
 The thermal condition is chosen at run time:
@@ -20,7 +20,7 @@ Before 2026, `wallBC` was a compile-time parameter in `runmode_mod`.
 
 | Code | Explicit blocks (RK3) | Implicit blocks |
 |---|---|---|
-| 200 supersonic inflow | `supersonicInflowBCx`: \f$ \rho, u^1, u^2, u^3, p \f$ imposed at the first rho-node from `u_x0`, the initial first column. The u-node outside the domain gets \f$ \rho u^1 \f$ by zeroth-order extrapolation | Dirichlet row in `xADIsweep` (@ref time_diag) |
+| 200 supersonic inflow | `supersonicInflowBCx`: \f$ \rho, u^1, u^2, u^3, p \f$ imposed at the first rho-node from `u_x0`, the initial first column. The u-node outside the domain gets \f$ \rho u^1 \f$ by zeroth-order extrapolation | Dirichlet row in `xADIsweep` (@ref time_diag "Diagonalized sweeps") |
 | 300 PNS outflow | — | streamwise viscous terms dropped at the last point (rhs.f90, "PNS outflow BC"); pressure gradient of Poinsot & Lele type in the \f$ \xi^1 \f$-momentum; one-sided row in `xADIsweep`. **Needs a sponge** if the boundary layer is subsonic at the outflow |
 | 400 supersonic outflow | `supersonicOutflowBCx`: \f$ \mathbf{q}_N = \mathbf{q}_{N-1} \f$ | — |
 | 100 | generic: no condition imposed; one-sided closures plus sponge. Characteristic versions (`RiemannBCx`, `RiemannBCy`, `GilesInBCx`, `GilesOutBCx`) are in inout.f90 but commented out in `rk3` | Riemann-invariant row in `xADIsweep` |

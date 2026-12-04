@@ -4,7 +4,7 @@
 
 # Strategy {#ov_strategy}
 
-The turbine simulations of the papers (Lui et al. 2022; Hamada et al. 2023–2026) use two blocks:
+The turbine simulations of the application papers (references [1]–[6] in @ref ref_apps "References") use two blocks:
 
 - **O-grid (block 1):** a body-fitted grid around the blade, periodic around it (`xbc = -200`), with the wall at \f$ j = \tfrac12 \f$. It resolves the boundary layer and is advanced with the implicit scheme (@ref time_implicit).
 - **H-grid (block 2):** a Cartesian background grid that carries the inflow, outflow and pitchwise periodicity. It is advanced with RK3 (@ref time_rk3).
@@ -16,7 +16,7 @@ The blocks overlap. The H-grid has a **hole** where the O-grid is, surrounded by
 
 The solver does not cut holes or search for donors. A preprocessor does this and writes:
 
-- `flags.dat`: the labels, with hole points = 0 and segment ends around holes (@ref grid_labels);
+- `flags.dat`: the labels, with hole points = 0 and segment ends around holes (@ref grid_labels "Node labels");
 - `interp.dat`: for every receiver point \f$ (i, j) \f$ of block `ig`, the donor block, the donor cell \f$ (i_p, j_p) \f$ (lower-left rho-node of the donor cell) and the position of the receiver inside that cell, \f$ (\xi, \eta) \in [-\tfrac12, \tfrac12]^2 \f$, measured from the cell centre in donor index space.
 
 A valid set-up needs every donor cell to be made of four **active** donor points. Active means neither a hole nor itself a receiver, so the interpolation is explicit and never chains. The generator `cases/naca0012/make_naca0012_overset.py` shows one way to do this: it inverts the O-grid mapping by Newton iterations, grows the hole as far as possible and checks the donor conditions.
@@ -40,7 +40,7 @@ A valid set-up needs every donor cell to be made of four **active** donor points
 \f[
 T_{\rm int}^2(\omega) = \left[\frac{2p\cos(\omega/2) + 2q\cos(3\omega/2)}{1 + 2\alpha\cos\omega}\right]^2, \quad (\alpha,p,q) = (3/10, 3/4, 1/20).
 \f]
-It is close to 1 for well-resolved scales and vanishes at \f$ \omega = \pi \f$. This adds to the explicit filters of @ref disc_filter.
+It is close to 1 for well-resolved scales and vanishes at \f$ \omega = \pi \f$. This adds to the explicit filters of @ref disc_filter "Compact filter".
 
 # Fourth-order Hermite interpolation {#ov_hermite}
 
@@ -78,5 +78,5 @@ w^{\eta}_c = t\left(\tfrac14 - \eta^2\right)\left(\tfrac12 - t\eta\right)\left(\
 - **Grid sizes.** Both blocks need the same \f$ N_y \f$, and \f$ N_x \f$ divisible by \f$ p_x \f$ (@ref grid_decomp).
 - **Spacing in the overlap.** The overlap should have comparable cell sizes in both blocks (a ratio close to 1). Otherwise the high wavenumbers of the fine grid alias on the coarse one.
 - **Fringe width.** At least 3 points on the H-grid. The O-grid uses `orecv` = 4 receiver rows in the generators. The donor cells of each block must lie outside the receivers of the other block.
-- **Operators near holes.** They use the boundary closures of @ref spatial at the hole edges (labels 1, 2, 3 / −3, −2, −1). Each active segment needs at least 7 points.
+- **Operators near holes.** They use the boundary closures of @ref spatial "Spatial schemes" at the hole edges (labels 1, 2, 3 / −3, −2, −1). Each active segment needs at least 7 points.
 - **Single-block runs** (`ngrid = 1`). `Interface` returns immediately. The CGNS writers in this repository only handle 2 blocks and skip output otherwise.

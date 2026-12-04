@@ -40,7 +40,7 @@ in `Nxp(ig)` and `Nzp(ig)`. The global indices of the local slab are `grids(ig)%
 
 - \f$ N_x \f$ of every block must be divisible by \f$ p_x \f$, and \f$ N_z \f$ by \f$ p_z \f$.
 - All blocks are allocated with the same \f$ N_y \f$ (`Ny_max`). Blocks must have the same number of points in \f$ \xi^2 \f$.
-- The spanwise resolution of one block may be half that of the other (\f$ N_{z,H} = N_{z,O}/2 \f$). The interface interpolates in \f$ z \f$ in that case (see @ref overset).
+- The spanwise resolution of one block may be half that of the other (\f$ N_{z,H} = N_{z,O}/2 \f$). The interface interpolates in \f$ z \f$ in that case (see @ref overset "Overset grids").
 
 Communicators (mpi_setup.f90): `MPI_XZ_COMM` (Cartesian, periodic in both directions), `MPI_X_COMM` (ranks sharing a z-slab, used by every x-operator) and `MPI_Z_COMM` (ranks sharing an x-slab).
 
@@ -84,7 +84,7 @@ The last record of each block in `stagrid.dat` holds `tscheme, xbc(1), xbc(2), y
 | `300` | PNS outflow: streamwise viscous terms dropped at the last point (rhs.f90); one-sided characteristic row in `xADIsweep` | implicit blocks |
 | `400` | supersonic outflow: zeroth-order extrapolation of q at the last point | `supersonicOutflowBCx` (RK only) |
 
-Details are in @ref bcs.
+Details are in @ref bcs "Boundary conditions".
 
 # Input files {#grid_files}
 
@@ -98,6 +98,6 @@ All binary files are Fortran sequential unformatted, **big-endian**, with 8-byte
 | `metrics.dat` | per block: `dydx(nx,ny,4)`; `g^{ij}(nx,ny,4,3)` = (g11, g12, g22); `g33`; `g_{ij}(nx,ny,4,3)`; `g_33`; `Jac(nx,ny,4)`; `Gamma(nx,ny,4,6)` = (c111, c112, c122, c211, c212, c222) |
 | `steady_3D.dat` | `ngrid`; dimensions; per block: `(Ma, aoa, Re, -, Twall)`, `q(nx,ny,nz,5)` (fresh start, `irst < 0`) |
 | `rstfile.NNN` | restart (rwrestart.f90): time, dt, counters, then per block q, \f$ q^n - q^{n-1} \f$ (`dqnm1`), `qref`, boundary arrays |
-| `parameters.inp` | text, one item per line, see @ref io |
+| `parameters.inp` | text, one item per line, see @ref io "Running a case" |
 | `spongedefs.inp` | text, per block: i-sponge flags and widths, j-sponge flags and widths |
 | `wallbc.inp` | optional text: `isothermal` (default) or `adiabatic` |

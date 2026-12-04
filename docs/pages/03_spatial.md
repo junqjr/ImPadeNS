@@ -8,7 +8,7 @@ Every spatial operation in ImPadeNS is a **compact (Padé) finite-difference** o
 - a collocated fourth derivative (used for LAD);
 - a low-pass filter.
 
-Each of these requires the solution of a tridiagonal system per line. All operators assume unit spacing in index space (\f$ h = \Delta\xi = 1 \f$); the physical metrics enter through the equations (@ref formulation).
+Each of these requires the solution of a tridiagonal system per line. All operators assume unit spacing in index space (\f$ h = \Delta\xi = 1 \f$); the physical metrics enter through the equations (@ref formulation "Governing equations").
 
 # Operator interface {#disc_ops}
 
@@ -27,7 +27,7 @@ call xder(n1, n2, n3, f, df, 'R', 'F', ig, ds, MPI_X_COMM)
 The character arguments are:
 
 - `L` / `R` gives the direction of the half-cell shift. `R` maps the shifted nodes (u, v, w, corner) **to** the rho-node; `L` maps rho-node values **to** the shifted node at \f$ i-\tfrac12 \f$.
-- `F` / `G` selects the flow labels (holes cut) or the grid labels (see @ref grid_labels). In y, `P` / `N` force a periodic or non-periodic line without holes.
+- `F` / `G` selects the flow labels (holes cut) or the grid labels (see @ref grid_labels "Node labels"). In y, `P` / `N` force a periodic or non-periodic line without holes.
 - `ig` is the grid block, which selects the labels; `ds` is the index spacing (1).
 
 Files:
@@ -126,7 +126,7 @@ Where and how strongly the filter is applied:
 | Block | x | y | z |
 |---|---|---|---|
 | implicit (O-grid), after every step | \f$ \alpha_f \f$ = `filter_coeff` (`xfilt` if periodic, otherwise `xfilt_everywhere`) | the outer `nFiltImp` points, with \f$ \alpha_f \f$ ramped linearly from 0.5 (no filtering) to `filter_coeff` at the outer boundary (`yfilt`); the points closer to the wall are not filtered. With `nFiltImp` close to \f$ N_y \f$ the ramp starts near the wall: the IJHFF 2026 paper ramps from the buffer layer to the edge of the O-grid | `filter_coeff` |
-| explicit (H-grid), after every step | `filter_coeff − 0.05` | `filter_coeff − 0.05` | `filter_coeff − 0.05` (see the note on \f$ \rho u^3 \f$ in @ref nav_issues) |
+| explicit (H-grid), after every step | `filter_coeff − 0.05` | `filter_coeff − 0.05` | `filter_coeff − 0.05` (see the note on \f$ \rho u^3 \f$ in @ref nav_issues "Known issues") |
 
 The papers use `filter_coeff = 0.45`, hence 0.40 on the H-grid. The test cases in `cases/` use `nFiltImp = 20`.
 

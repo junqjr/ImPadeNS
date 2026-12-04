@@ -18,10 +18,15 @@ Its main features:
 # Where to start {#main_start}
 
 1. **@ref navigation** — call tree, file map, data structures, and a "where do I find…" table.
-2. **@ref formulation** — the equations exactly as `fluxevaluate` implements them.
-3. **@ref grid** — what an index `(i, j, k)` means for each variable, labels, and input files.
-4. **@ref spatial**, **@ref timeint**, **@ref overset** — the numerical method, with the coefficients used in the code.
-5. **@ref bcs** and **@ref io** — boundary conditions, sponges, `parameters.inp`, outputs.
+2. **@ref formulation "Governing equations"** — the equations exactly as `fluxevaluate` implements them.
+3. **@ref grid "Grids and input files"** — what an index `(i, j, k)` means for each variable, labels, and input files.
+4. The numerical method, with the coefficients used in the code:
+   - **@ref spatial "Spatial schemes"**
+   - **@ref timeint "Time integration"**
+   - **@ref overset "Overset grids"**
+5. Setting up and running a case:
+   - **@ref bcs "Boundary conditions"** — boundary conditions and sponges
+   - **@ref io "Running a case"** — `parameters.inp`, outputs, building
 6. **@ref references**.
 
 In the generated HTML, *Files* and *Functions/Subroutines* list every routine with its call graph and source code.

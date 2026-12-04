@@ -45,11 +45,11 @@ and only the in-plane ones are non-zero.
 | `Jac` | \f$ \sqrt{g} = J \f$ at the 4 node types |
 | `c111, c112, c122, c211, c212, c222` | \f$ \Gamma^1_{11}, \Gamma^1_{12}, \Gamma^1_{22}, \Gamma^2_{11}, \Gamma^2_{12}, \Gamma^2_{22} \f$ |
 
-The last index of the 2-D arrays is the node type: 1 = rho, 2 = u, 3 = v, 4 = corner (see @ref grid). The solver does **not** compute any of these quantities. They are read from `metrics.dat`, written by the grid preprocessor; the generators in `cases/` compute them analytically.
+The last index of the 2-D arrays is the node type: 1 = rho, 2 = u, 3 = v, 4 = corner (see @ref grid "Grids and input files"). The solver does **not** compute any of these quantities. They are read from `metrics.dat`, written by the grid preprocessor; the generators in `cases/` compute them analytically.
 
 # Conserved variables {#form_vars}
 
-The velocity is stored through its contravariant components \f$ u^i \f$, with \f$ \mathbf{u} = u^i \mathbf{a}_i \f$, so that \f$ u^1 \f$ is the velocity "along \f$ \xi^1 \f$" in index units per unit time. The solution vector is
+The velocity is stored through its contravariant components \f$ u^i \f$, with \f$ \mathbf{u} = u^i \mathbf{a}_i \f$, so that \f$ u^1 \f$ is the velocity component along the \f$ \xi^1 \f$ direction, in index units per unit time. The solution vector is
 
 \f[
 \mathbf{q} = \sqrt{g}\,\begin{pmatrix} \rho \\ \rho u^1 \\ \rho u^2 \\ \rho u^3 \\ E \end{pmatrix},
@@ -201,7 +201,7 @@ The coefficients are recomputed only once per time step: `artvisflag` is true at
 
 # Sub-grid scale model {#form_sgs}
 
-When `useSGSModel = T` (and only in 3-D), a dynamic model provides \f$ \mu_{\rm sgs} \f$ and the sub-grid conductivity. It is evaluated in sgsmodel.f90 (`sgs_coeffs`) using the test filter of testfilter.f90. It is evaluated once per time step, at the first stage (`sgsflag`). The turbine LES of the papers is run without it, as an implicit LES: the compact filter (see @ref disc_filter) provides the sub-grid dissipation.
+When `useSGSModel = T` (and only in 3-D), a dynamic model provides \f$ \mu_{\rm sgs} \f$ and the sub-grid conductivity. It is evaluated in sgsmodel.f90 (`sgs_coeffs`) using the test filter of testfilter.f90. It is evaluated once per time step, at the first stage (`sgsflag`). The turbine LES of the papers is run without it, as an implicit LES: the compact filter (see @ref disc_filter "Compact filter") provides the sub-grid dissipation.
 
 # Body force {#form_bodyforce}
 

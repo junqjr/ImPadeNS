@@ -7,7 +7,7 @@ Each grid block is advanced by its own scheme (`tscheme` in `stagrid.dat`):
 - the explicit **low-storage RK3** for blocks without walls (background H-grid);
 - the implicit **BDF2 / approximate-factorization (Beam–Warming) scheme** for blocks with walls, where the wall-normal spacing is tiny and an explicit CFL limit would be prohibitive.
 
-Both evaluate the same right-hand side \f$ \mathbf{F}(\mathbf{q}) \f$ (`fluxevaluate`, see @ref formulation).
+Both evaluate the same right-hand side \f$ \mathbf{F}(\mathbf{q}) \f$ (`fluxevaluate`, see @ref formulation "Governing equations").
 
 # One global time step {#time_step}
 
@@ -21,7 +21,7 @@ Both evaluate the same right-hand side \f$ \mathbf{F}(\mathbf{q}) \f$ (`fluxeval
 1. **All explicit blocks** (`tscheme = 0`): `tfac` sub-steps of `rk3` with \f$ \Delta t/\text{tfac} \f$. Inflow disturbance increments are interpolated linearly over the sub-steps.
 2. **All implicit blocks** (`tscheme = 1`): `tfac` sub-steps of `imp_341`.
 3. `time = time + dt`.
-4. **`Interface`**: the overset exchange (@ref overset). It fills the receiver points of each block (H-grid fringe, O-grid outer rows) from the donors at the new time level.
+4. **`Interface`**: the overset exchange (@ref overset "Overset grids"). It fills the receiver points of each block (H-grid fringe, O-grid outer rows) from the donors at the new time level.
 
 The two block types therefore exchange information **once per global step**. Each block integrates with boundary values from the previous exchange, so they are coupled explicitly (loosely).
 
@@ -58,7 +58,7 @@ At each stage:
 - **Boundary values.** `supersonicInflowBCx` and `supersonicOutflowBCx` overwrite the boundary columns.
 - **Frozen coefficients.** The LAD and SGS coefficients are computed at stage 1 only.
 
-After the third stage, the solution is filtered in x, y and z (@ref disc_filter) and checked for NaNs (`nanDetect`).
+After the third stage, the solution is filtered in x, y and z (@ref disc_filter "Compact filter") and checked for NaNs (`nanDetect`).
 
 # Implicit scheme {#time_implicit}
 
@@ -144,7 +144,7 @@ where \f$ \Delta w = \mathbf{T}^{-1}\Delta\mathbf{q} \f$ and \f$ r \f$ is the tr
 
 The second row uses the fourth-order compact stencil \f$ (\alpha, a/2, b/4) = (1/4, 3/4, 0) \f$. The third row uses \f$ (37/112, 87/112, 3/112) \f$. The interior rows use \f$ (1/3, 7/9, 1/36) \f$.
 
-@warning The non-periodic x-ADI was marked "not tested" by its author (lhs.f90). It needs \f$ p_x \ge 4 \f$, the outflow needs a sponge, and the x filter must be the non-periodic one (fixed in 2026, see @ref nav_issues). The Degrez case in `cases/degrez_sbli` exercises this path.
+@warning The non-periodic x-ADI was marked "not tested" by its author (lhs.f90). It needs \f$ p_x \ge 4 \f$, the outflow needs a sponge, and the x filter must be the non-periodic one (fixed in 2026, see @ref nav_issues "Known issues"). The Degrez case in `cases/degrez_sbli` exercises this path.
 
 ## Block-pentadiagonal sweep in y {#time_ysweep}
 
@@ -179,7 +179,7 @@ The first rho-node is half a cell above the wall. The wall conditions replace th
 
 ## After the sub-iterations {#time_afterimp}
 
-- **Filtering.** \f$ \mathbf{q} \f$ is filtered in x, in z, and near the outer boundary in y (@ref disc_filter).
+- **Filtering.** \f$ \mathbf{q} \f$ is filtered in x, in z, and near the outer boundary in y (@ref disc_filter "Compact filter").
 - **History.** `dqnm1` is updated to \f$ \mathbf{q}^{n+1} - \mathbf{q}^n \f$.
 - **NaN check.** A NaN in any rank stops the run (`foundNaN`, all-reduced).
 
