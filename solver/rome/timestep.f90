@@ -382,11 +382,8 @@ subroutine rk3(iter, ig, n1, n2, n3, du_x0, du_xN, du_x0_old, du_xN_old, dte, fo
 
     enddo
 
-        call xfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,1), filter_coeff - 0.05d0, ig, MPI_X_COMM)
-        call xfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,2), filter_coeff - 0.05d0, ig, MPI_X_COMM)
-        call xfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,3), filter_coeff - 0.05d0, ig, MPI_X_COMM)
-        call xfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,4), filter_coeff - 0.05d0, ig, MPI_X_COMM)
-        call xfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,5), filter_coeff - 0.05d0, ig, MPI_X_COMM)
+        ! All 5 variables filtered in one batched call (same alfa for each)
+        call xfilt_everywhere_nv(n1, n2, n3, 5, q, filter_coeff - 0.05d0, ig, MPI_X_COMM)
 
         call yfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,1), filter_coeff - 0.05d0, ig)
         call yfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,2), filter_coeff - 0.05d0, ig)
@@ -586,11 +583,8 @@ subroutine rk45(iter, ig, n1, n2, n3, du_x0, du_xN, du_x0_old, du_xN_old, dte, f
     enddo
 
 
-        call xfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,1), filter_coeff, ig, MPI_X_COMM)
-        call xfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,2), filter_coeff, ig, MPI_X_COMM)
-        call xfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,3), filter_coeff, ig, MPI_X_COMM)
-        call xfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,4), filter_coeff, ig, MPI_X_COMM)
-        call xfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,5), filter_coeff, ig, MPI_X_COMM)
+        ! All 5 variables filtered in one batched call (same alfa for each)
+        call xfilt_everywhere_nv(n1, n2, n3, 5, q, filter_coeff, ig, MPI_X_COMM)
 
         call yfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,1), filter_coeff, ig)
         call yfilt_everywhere(n1, n2, n3, q(1:n1,1:n2,1:n3,2), filter_coeff, ig)
@@ -833,11 +827,7 @@ subroutine imp_341(iter, ig, n1, n2, n3, dti, foundNaN)
        call xfilt(n1, n2*n3, q(:,:,:,4), filter_coeff, MPI_X_COMM)
        call xfilt(n1, n2*n3, q(:,:,:,5), filter_coeff, MPI_X_COMM)
     else
-       call xfilt_everywhere(n1, n2, n3, q(:,:,:,1), filter_coeff, ig, MPI_X_COMM)
-       call xfilt_everywhere(n1, n2, n3, q(:,:,:,2), filter_coeff, ig, MPI_X_COMM)
-       call xfilt_everywhere(n1, n2, n3, q(:,:,:,3), filter_coeff, ig, MPI_X_COMM)
-       call xfilt_everywhere(n1, n2, n3, q(:,:,:,4), filter_coeff, ig, MPI_X_COMM)
-       call xfilt_everywhere(n1, n2, n3, q(:,:,:,5), filter_coeff, ig, MPI_X_COMM)
+       call xfilt_everywhere_nv(n1, n2, n3, 5, q, filter_coeff, ig, MPI_X_COMM)
     endif
 
 !    call yfilt_everywhere(n1, n2, n3, q(:,:,:,1), filter_coeff, ig)

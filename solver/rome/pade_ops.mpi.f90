@@ -10,6 +10,7 @@
 subroutine MPI_pade_int(n, lot, g, dg, lrflag, pnflag, labels, icomm, haveHoles)
 
     use intcoeffs_mod
+    use padecache_mod
 
     implicit none
 
@@ -53,7 +54,7 @@ subroutine MPI_pade_int(n, lot, g, dg, lrflag, pnflag, labels, icomm, haveHoles)
     endif
 
     ! Find the size of the system being solved
-    call MPI_allreduce(n, ng, 1, MPI_integer, MPI_SUM, icomm, ierr)
+    ng = pade_ng(n, icomm)
 
     ! Communicate interface values required for calculating RHS
     gtmp(:,:) = g(:,1:5)
@@ -185,13 +186,13 @@ subroutine MPI_pade_int(n, lot, g, dg, lrflag, pnflag, labels, icomm, haveHoles)
 
 
               ! Do LU decomposition of the LHS matrix
-              call  MPI_triDiagonalLU(alu, blu, clu, s1, s2, rbuf, n, ng, icomm)
+              call cached_triDiagonalLU(PADE_INT_L, alu, blu, clu, s1, s2, rbuf, n, ng, icomm)
 
               ! Call the back substitution routine
               call MPI_triLUSolveM(alu, blu, clu, s1, s2, rbuf, dg, n, lot, ng, icomm, 0)
            else
               ! Do LU decomposition of the LHS matrix
-              call  MPI_triPeriodicLU(alu, blu, clu, s1, s2, n, icomm)
+              call cached_triPeriodicLU(PADE_INT_L, alu, blu, clu, s1, s2, n, icomm)
 
               ! Call the back substitution routine
               call MPI_triLUPeriodicSolveM(alu, blu, clu, dg, s1, s2, n, lot, icomm)
@@ -305,13 +306,13 @@ subroutine MPI_pade_int(n, lot, g, dg, lrflag, pnflag, labels, icomm, haveHoles)
 
 
                ! Do LU decomposition of the LHS matrix
-               call  MPI_triDiagonalLU(alu, blu, clu, s1, s2, rbuf, n, ng, icomm)
+               call cached_triDiagonalLU(PADE_INT_R, alu, blu, clu, s1, s2, rbuf, n, ng, icomm)
 
                ! Call the back substitution routine
                call MPI_triLUSolveM(alu, blu, clu, s1, s2, rbuf, dg, n, lot, ng, icomm, 0)
             else
                ! Do LU decomposition of the LHS matrix
-               call  MPI_triPeriodicLU(alu, blu, clu, s1, s2, n, icomm)
+               call cached_triPeriodicLU(PADE_INT_R, alu, blu, clu, s1, s2, n, icomm)
 
                ! Call the back substitution routine
                call MPI_triLUPeriodicSolveM(alu, blu, clu, dg, s1, s2, n, lot, icomm)
@@ -336,6 +337,7 @@ end subroutine MPI_pade_int
 subroutine MPI_pade_der(n, lot, g, dg, lrflag, pnflag, labels, ds, icomm, haveHoles)
 
     use dercoeffs_mod
+    use padecache_mod
 
     implicit none
 
@@ -381,7 +383,7 @@ subroutine MPI_pade_der(n, lot, g, dg, lrflag, pnflag, labels, ds, icomm, haveHo
     endif
 
     ! Find the size of the system being solved
-    call MPI_allreduce(n, ng, 1, MPI_integer, MPI_SUM, icomm, ierr)
+    ng = pade_ng(n, icomm)
 
 
     ! Communicate interface values required for calculating RHS
@@ -531,7 +533,7 @@ subroutine MPI_pade_der(n, lot, g, dg, lrflag, pnflag, labels, ds, icomm, haveHo
               dg = dg*dsinv
 
               ! Do LU decomposition of the LHS matrix
-              call  MPI_triDiagonalLU(alu, blu, clu, s1, s2, rbuf, n, ng, icomm)
+              call cached_triDiagonalLU(PADE_DER_L, alu, blu, clu, s1, s2, rbuf, n, ng, icomm)
 
               ! Call the back substitution routine
               call MPI_triLUSolveM(alu, blu, clu, s1, s2, rbuf, dg, n, lot, ng, icomm, 0)
@@ -539,7 +541,7 @@ subroutine MPI_pade_der(n, lot, g, dg, lrflag, pnflag, labels, ds, icomm, haveHo
               dg = dg*dsinv
 
               ! Do LU decomposition of the LHS matrix
-              call  MPI_triPeriodicLU(alu, blu, clu, s1, s2, n, icomm)
+              call cached_triPeriodicLU(PADE_DER_L, alu, blu, clu, s1, s2, n, icomm)
 
               ! Call the back substitution routine
               call MPI_triLUPeriodicSolveM(alu, blu, clu, dg, s1, s2, n, lot, icomm)
@@ -667,7 +669,7 @@ subroutine MPI_pade_der(n, lot, g, dg, lrflag, pnflag, labels, ds, icomm, haveHo
               dg = dg*dsinv
 
               ! Do LU decomposition of the LHS matrix
-              call  MPI_triDiagonalLU(alu, blu, clu, s1, s2, rbuf, n, ng, icomm)
+              call cached_triDiagonalLU(PADE_DER_R, alu, blu, clu, s1, s2, rbuf, n, ng, icomm)
 
               ! Call the back substitution routine
               call MPI_triLUSolveM(alu, blu, clu, s1, s2, rbuf, dg, n, lot, ng, icomm, 0)
@@ -675,7 +677,7 @@ subroutine MPI_pade_der(n, lot, g, dg, lrflag, pnflag, labels, ds, icomm, haveHo
               dg = dg*dsinv
 
               ! Do LU decomposition of the LHS matrix
-              call  MPI_triPeriodicLU(alu, blu, clu, s1, s2, n, icomm)
+              call cached_triPeriodicLU(PADE_DER_R, alu, blu, clu, s1, s2, n, icomm)
 
               ! Call the back substitution routine
               call MPI_triLUPeriodicSolveM(alu, blu, clu, dg, s1, s2, n, lot, icomm)
@@ -697,6 +699,7 @@ end subroutine MPI_pade_der
 subroutine MPI_pade_der4coll(n, lot, g, dg, pnflag, labels, ds, icomm, haveHoles)
 
     use dercoeffs_mod
+    use padecache_mod
 
     implicit none
 
@@ -741,7 +744,7 @@ subroutine MPI_pade_der4coll(n, lot, g, dg, pnflag, labels, ds, icomm, haveHoles
     endif
 
     ! Find the size of the system being solved
-    call MPI_allreduce(n, ng, 1, MPI_integer, MPI_SUM, icomm, ierr)
+    ng = pade_ng(n, icomm)
 
 
     ! Communicate interface values required for calculating RHS
@@ -879,7 +882,7 @@ subroutine MPI_pade_der4coll(n, lot, g, dg, pnflag, labels, ds, icomm, haveHoles
           dg = dg*dsinv**4
 
           ! Do LU decomposition of the LHS matrix
-          call  MPI_triDiagonalLU(alu, blu, clu, s1, s2, rbuf, n, ng, icomm)
+          call cached_triDiagonalLU(PADE_DER4C, alu, blu, clu, s1, s2, rbuf, n, ng, icomm)
 
           ! Call the back substitution routine
           call MPI_triLUSolveM(alu, blu, clu, s1, s2, rbuf, dg, n, lot, ng, icomm, 0)
@@ -888,7 +891,7 @@ subroutine MPI_pade_der4coll(n, lot, g, dg, pnflag, labels, ds, icomm, haveHoles
           dg = dg*dsinv**4
 
           ! Do LU decomposition of the LHS matrix
-          call  MPI_triPeriodicLU(alu, blu, clu, s1, s2, n, icomm)
+          call cached_triPeriodicLU(PADE_DER4C, alu, blu, clu, s1, s2, n, icomm)
 
           ! Call the back substitution routine
           call MPI_triLUPeriodicSolveM(alu, blu, clu, dg, s1, s2, n, lot, icomm)
