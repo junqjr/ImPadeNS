@@ -5,6 +5,8 @@
 !=======================================================================
 module output_CGNS_mod
 
+  use cgns, only: cgsize_t   ! size type of the CGNS build (4 or 8 bytes)
+
   integer(kind=4), allocatable :: nzones_aux(:)
   integer(kind=4), allocatable :: nxi(:,:)
   integer(kind=4), allocatable :: nxf(:,:)  
@@ -12,8 +14,8 @@ module output_CGNS_mod
   integer(kind=4)    :: x1, x2, y1, y2, z1, z2
   integer(kind=4)    :: nx1, nx2, nx3
   
-  integer(kind=4)    :: isize(3,3)
-  integer(kind=4)    :: isize2D(2,3)
+  integer(cgsize_t)  :: isize(3,3)     ! zone sizes passed to cg_zone_write_f
+  integer(cgsize_t)  :: isize2D(2,3)
   
   character(len=32)  :: zonename
   character(len=132) :: linkpath  
@@ -453,7 +455,7 @@ subroutine writeout(fname, index, filetype, datatype)
                 call cg_goto_f(index_soln,index_base,ier,'BaseIterativeData_t',1,'end')
                 if (ier .ne. CG_OK) call cg_error_exit_f
 
-                call cg_array_write_f('TimeValues',RealDouble,1,1,time,ier)
+                call cg_array_write_f('TimeValues',RealDouble,1,int(1,cgsize_t),time,ier)
                 if (ier .ne. CG_OK) call cg_error_exit_f
                   
                 call cg_simulation_type_write_f(index_soln,index_base,TimeAccurate,ier)
@@ -523,7 +525,7 @@ subroutine writeout(fname, index, filetype, datatype)
                 ! call cg_goto_f(index_soln,index_base,ier,'BaseIterativeData_t',1,'end')
                 ! if (ier .ne. CG_OK) call cg_error_exit_f
 
-                ! call cg_array_write_f('TimeValues',RealDouble,1,1,time,ier)
+                ! call cg_array_write_f('TimeValues',RealDouble,1,int(1,cgsize_t),time,ier)
                 ! if (ier .ne. CG_OK) call cg_error_exit_f
                   
                 ! call cg_simulation_type_write_f(index_soln,index_base,TimeAccurate,ier)
@@ -744,7 +746,7 @@ subroutine writeout(fname, index, filetype, datatype)
                 call cg_goto_f(index_soln,index_base,ier,'BaseIterativeData_t',1,'end')
                 if (ier .ne. CG_OK) call cg_error_exit_f
 
-                call cg_array_write_f('TimeValues',RealDouble,1,1,time,ier)
+                call cg_array_write_f('TimeValues',RealDouble,1,int(1,cgsize_t),time,ier)
                 if (ier .ne. CG_OK) call cg_error_exit_f
                   
                 call cg_simulation_type_write_f(index_soln,index_base,TimeAccurate,ier)
