@@ -10,9 +10,21 @@ F90FILES = data.f90 main.f90 mpi_setup.f90 initialize.f90 body_force.f90 xops.mp
 #ARCH = -D_REENTRANT -r8 -pc 64 -Kieee -Mnobuiltin -byteswapio
 #ARCH = -D_REENTRANT -r8 -pc 64 -convert big_endian
 #ARCH = -D_REENTRANT -r8 -convert big_endian -qmkl -B$(PWD)/libs 
-ARCH = -heap-arrays -D_REENTRANT -r8 -convert big_endian -qmkl -B$(PWD)/libs
+# Third-party libraries. Defaults: CGNS built with the Intel compilers in
+# <repo>/libs/cgns-intel, serial HDF5 of the calc-08 workstation. Override on
+# the command line, e.g.  make CGNS_DIR=/path/to/cgns HDF5_DIR=/path/to/hdf5
+CGNS_DIR ?= $(abspath $(CURDIR)/../../libs/cgns-intel)
+HDF5_DIR ?= /opt/hdf5/gcc/13.2.0/1.12.1
 
-LIBS =  -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -lmkl_lapack95_lp64 -lmkl_blas95_lp64 -lcgns
+# Vector instruction set: AVX-512 by default; AVX2 for older CPUs with
+#     make VECFLAGS=-march=core-avx2
+VECFLAGS ?= -xCORE-AVX512 -qopt-zmm-usage=high
+
+ARCH = -heap-arrays -D_REENTRANT -r8 -convert big_endian -qmkl -B$(PWD)/libs -I$(CGNS_DIR)/include
+
+LIBS = -L$(CGNS_DIR)/lib -Wl,-rpath,$(CGNS_DIR)/lib -lcgns \
+       -L$(HDF5_DIR)/lib -Wl,-rpath,$(HDF5_DIR)/lib -lhdf5 \
+       -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -lmkl_lapack95_lp64 -lmkl_blas95_lp64
 
 #MKLPATH = /usr/local/intel2013/mkl/lib/intel64
 #MKLINCLUDE = /usr/local/intel2013/include
@@ -58,7 +70,7 @@ debug ::
 	@make all "FLAGS = -O0 -ftrapuv -gen-interfaces -warn interfaces -heap-arrays -debug all -g -traceback -check uninit -check format -check output_conversion $(FLAGS)"
 	
 opt::
-	@make all "FLAGS =-heap-arrays -O2 -fp-model precise -march=core-avx2 -align array64byte -fma -ftz -fomit-frame-pointer $(FLAGS)"
+	@make all "FLAGS =-heap-arrays -O2 -fp-model precise $(VECFLAGS) -align array64byte -fma -ftz -fomit-frame-pointer $(FLAGS)"
 	#@make all "FLAGS =-heap-arrays -O2 -march=core-avx2 $(FLAGS)"
 	#@make all "FLAGS =-heap-arrays -xHost -O2 -fp-model precise -march=core-avx2 -align array64byte -fma -ftz -fomit-frame-pointer $(FLAGS)"
 	#@make all "FLAGS =-heap-arrays -O2 $(FLAGS)"

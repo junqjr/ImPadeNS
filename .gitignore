@@ -12,3 +12,5 @@ run/
 *.h5
 *.plt
 *.log
+# Third-party libraries built locally (CGNS, HDF5)
+libs/
