@@ -6,7 +6,7 @@ All authors are listed. Format: [number] authors (year). Title. *Venue*, volume(
 
 The PDFs are in `papers/`.
 
-**[1]** H. F. S. Lui, T. R. Ricciardi, W. R. Wolf, C. A. J. B. Junior (2022). Comparison of shock-boundary layer interactions in adiabatic and isothermal supersonic turbine cascades. *AIAA AVIATION 2022 Forum*, AIAA 2022-4133. https://doi.org/10.2514/6.2022-4133
+**[1]** H. F. S. Lui, T. R. Ricciardi, W. R. Wolf, C. Junqueira-Junior (2022). Comparison of shock-boundary layer interactions in adiabatic and isothermal supersonic turbine cascades. *AIAA AVIATION 2022 Forum*, AIAA 2022-4133. https://doi.org/10.2514/6.2022-4133
 
 **[2]** G. Y. R. Hamada, H. F. S. Lui, W. R. Wolf, T. R. Ricciardi, C. Junqueira-Junior (2023). Thermal boundary condition effects on shock boundary layer interactions of a supersonic turbine cascade. *AIAA AVIATION 2023 Forum*, AIAA 2023-3697. https://doi.org/10.2514/6.2023-3697
 
