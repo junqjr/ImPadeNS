@@ -1,4 +1,9 @@
+!> @file penta1bc.f90
+!! @brief Block (5x5) pentadiagonal solver for the implicit y sweep.
+!! @see time_ysweep
+
 !=============================================================================!
+	!> @brief Block pentadiagonal solver for the implicit y sweep.
 	subroutine penta1bc( nsys, n, nblk, mat, rhs, mult, fact )
 !=============================================================================!
 !  

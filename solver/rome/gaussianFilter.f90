@@ -1,6 +1,12 @@
+!> @file gaussianFilter.f90
+!! @brief Explicit Gaussian filter for the LAD coefficients.
+!! @see disc_gauss
+
 
 
 !==============================================================
+!> @brief Coefficients of the 9-point Gaussian filter.
+!! @see disc_gauss
 subroutine gaussfilt_init()
 ! -------------------------------------------------------------
 
@@ -18,6 +24,7 @@ end subroutine gaussfilt_init
 
 
 !==============================================================
+!> @brief Applies the Gaussian filter along lines.
 subroutine gaussfilt(n, lot, g, node_labels, pnflag, parallel, icomm)
 ! -------------------------------------------------------------
 ! This subroutine applies a truncated Gaussian filter (used to filter 

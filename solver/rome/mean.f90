@@ -1,3 +1,6 @@
+!> @file mean.f90
+!! @brief Averages over the span.
+
 
 !=======================================================================
 ! Mean = Spanwise average

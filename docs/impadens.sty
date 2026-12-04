@@ -1,0 +1,16 @@
+% Extra LaTeX definitions for the Doxygen PDF manual of ImPadeNS
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{impadens}
+\RequirePackage{newunicodechar}
+\RequirePackage{amsmath,amssymb}
+\newunicodechar{−}{\ensuremath{-}}
+\newunicodechar{…}{\ldots}
+\newunicodechar{→}{\ensuremath{\rightarrow}}
+\newunicodechar{×}{\ensuremath{\times}}
+\newunicodechar{≥}{\ensuremath{\geq}}
+\newunicodechar{≠}{\ensuremath{\neq}}
+\newunicodechar{·}{\ensuremath{\cdot}}
+\newunicodechar{ρ}{\ensuremath{\rho}}
+% Doxygen marks allowed line breaks inside identifiers and URLs with \+, which
+% prints a small return arrow at the break; break without the arrow instead.
+\AtBeginDocument{\renewcommand{\+}{\discretionary{}{}{}}}

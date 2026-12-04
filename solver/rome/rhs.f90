@@ -1,5 +1,11 @@
+!> @file rhs.f90
+!! @brief Right-hand side F(q) of the Navier-Stokes equations in contravariant form: convective, pressure, viscous and Christoffel terms, LAD and SGS coefficients.
+!! @see formulation
+
  
 !=======================================================================
+!> @brief Right-hand side F(q) = -d f^j/d xi^j - Gamma terms: continuity, momentum (contravariant), energy, viscous stresses, heat flux, LAD coefficients (muArt_s, muArt_b, kArt) and SGS.
+!! @see formulation, form_lad
 subroutine fluxevaluate(ig, n1, n2, n3, q, qflux, musgs, ccipr, ducros, muArt_s, muArt_b, kArt,shear_sensor,delta, deltaZ, dx, &
                         g11, g22, g12, g33, g_11, g_22, g_12, g_33, Jac, &
                         c111, c112, c122, c211, c212, c222, xbc, ybc, dpdx, dpdy, &

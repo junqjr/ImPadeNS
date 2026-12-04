@@ -1,9 +1,14 @@
+!> @file interpStencil.f90
+!! @brief Stencil offsets for the Hermite / Lagrange interpolation.
+!! @see ov_hermite
+
 ! Subroutine: DefineInterpStencil
 ! Given the order of the interpolating polynomial N, define the indices of
 ! the interpolation node points. The indices are defined in terms of
 ! offsets relative to the lower left corner of the cell surrounding the point
 ! to be interpolated.  This routine also establishes the required
 ! number of interpolation node points by setting the shared variable IM.
+!> @brief Defines the corner offsets of the interpolation stencils.
 Subroutine InterpStencil_init
   use interpcoeffs_mod
   IMPLICIT NONE

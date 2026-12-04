@@ -1,3 +1,7 @@
+!> @file pade_cache.f90
+!! @brief Cache of LU factors and batching parameters for the distributed x-direction compact solves (optimized branch).
+!! @see disc_solvers
+
 !=======================================================================
 ! Caches for the distributed compact (Pade) solvers.
 !
@@ -16,6 +20,8 @@
 ! It also holds the batching parameter used by the x-direction wrappers
 ! in xops.mpi.f90.
 !=======================================================================
+!> @brief LU cache and x-batching parameters of the optimized branch.
+!! @see disc_solvers
 module padecache_mod
 
     implicit none

@@ -1,6 +1,12 @@
+!> @file pade_ops.mpi.f90
+!! @brief Distributed (over the x or z communicator) versions of the compact line operators.
+!! @see disc_solvers
+
 
 
 !=======================================================================
+!> @brief Compact interpolation along lines distributed over a communicator.
+!! @see disc_solvers
 subroutine MPI_pade_int(n, lot, g, dg, lrflag, pnflag, labels, icomm, haveHoles)
 
     use intcoeffs_mod
@@ -326,6 +332,8 @@ end subroutine MPI_pade_int
 
 
 !=======================================================================
+!> @brief Compact first derivative along lines distributed over a communicator.
+!! @see disc_solvers
 subroutine MPI_pade_der(n, lot, g, dg, lrflag, pnflag, labels, ds, icomm, haveHoles)
 
     use dercoeffs_mod
@@ -687,6 +695,7 @@ end subroutine MPI_pade_der
 
 
 !=======================================================================
+!> @brief Compact fourth derivative along lines distributed over a communicator.
 subroutine MPI_pade_der4coll(n, lot, g, dg, pnflag, labels, ds, icomm, haveHoles)
 
     use dercoeffs_mod
@@ -902,6 +911,7 @@ end subroutine MPI_pade_der4coll
 ! sixth order pade filter. -.5 < alfa < .5 is the filter strength.
 ! alfa = -.5 is the strongest, alfa = .5 is no filtering
 !
+!> @brief Compact filter along lines distributed over a communicator.
 subroutine MPI_pade_filt_everywhere(n, lot, g, alfa, pnflag, node_labels, icomm)
 
     implicit none
@@ -1097,6 +1107,7 @@ end subroutine MPI_pade_filt_everywhere
 ! sixth order pade filter. -.5 < alfa < .5 is the filter strength.
 ! alfa = -.5 is the strongest, alfa = .5 is no filtering
 !
+!> @brief Compact filter with blended strength (distributed).
 subroutine MPI_pade_filt_blend(n, lot, ist, iend, ramp, alfamin, g, pnflag, node_labels, icomm)
 
     use mpicomms_mod

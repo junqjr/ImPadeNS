@@ -1,3 +1,7 @@
+!> @file sgsmodel.f90
+!! @brief Dynamic sub-grid scale model coefficients.
+!! @see form_sgs
+
 
 !=======================================================================
 module sgs_mod
@@ -72,6 +76,8 @@ end subroutine sgs_init
 
 
 !=======================================================================
+!> @brief Dynamic SGS eddy viscosity and diffusivity.
+!! @see form_sgs
 subroutine sgs_coeffs(ig, n1, n2, n3, rho, vel, Sij, T, GradT, sgm, ccipr, &
                       xcomm, zcomm, myrank, delta_phys)
      use sgs_mod

@@ -1,5 +1,11 @@
+!> @file lhs.f90
+!! @brief Implicit operator: approximate factorization in z, x (diagonalized, scalar pentadiagonal) and y (block pentadiagonal with viscous and source Jacobians, wall conditions).
+!! @see time_implicit
+
 
 !=======================================================================
+!> @brief Approximate-factorization solve: z sweep, x sweep (diagonalized), y sweep (block pentadiagonal), with inflow / wall conditions.
+!! @see time_af
 subroutine implicitsolve(ig, n1, n2, n3, q, dq, muArt_b, dtime, beta, dxyz, &
                          g11, g22, g12, g33, g_11, g_22, g_12, g_33, Jac, dydx, &
                          c111, c112, c122, c211, c212, c222, u0, uN, xbc, ybc, xbdry, ybdry, zbdry, otime)
@@ -257,6 +263,8 @@ end subroutine implicitsolve
 
 
 !=======================================================================
+!> @brief Scalar pentadiagonal solves along xi^1 for each characteristic variable, with the compact implicit operator and inflow / PNS boundary rows.
+!! @see time_diag
 subroutine xADIsweep(n1, n2, n3, rhs, rho, u, v, w, c, g, Jac, fac, bcflag, qin)
     use refsandpar_mod
     use constants_mod
@@ -673,6 +681,8 @@ end subroutine xADIsweep
 
 
 !=======================================================================
+!> @brief Scalar pentadiagonal solves along the span for each characteristic variable.
+!! @see time_diag
 subroutine zADIsweep(n1, n2, n3, rhs, rho, w, c, g, fac)
     use refsandpar_mod
     use constants_mod
@@ -851,6 +861,8 @@ end subroutine zADIsweep
 !   ibc = 100  === Interface ==> dq = 0 at this boundary
 !   ibc = 1000 === No-slip
 
+!> @brief Block (5x5) pentadiagonal solve along xi^2: inviscid, thin-layer viscous, artificial bulk viscosity and Christoffel-source Jacobians, wall rows.
+!! @see time_ysweep
 subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_11, g_22, g_33, Jac, &
                      c111, c112, c122, c211, c212, c222, visc1, visc2, visc1_b, visc2_b, ibc, bcrhs, beta, dy)
     use refsandpar_mod
@@ -1402,6 +1414,7 @@ end subroutine yADIsweep
 
 
 !=======================================================================
+!> @brief Multiplies by the right eigenvector matrix T_xi of the x-flux Jacobian (characteristic to conserved).
 subroutine Tx_transform(n1, n2, n3, dq,  rho, vel, c, qsq, g11, g_11, g_22, g_33)
 
     use refsandpar_mod
@@ -1462,6 +1475,7 @@ end subroutine Tx_transform
 
 
 !=======================================================================
+!> @brief Multiplies by T_xi^{-1} (conserved to characteristic variables).
 subroutine Txinv_transform(n1, n2, n3, dq,  rho, vel, c, qsq, g_11, g_22, g_33)
 
     use refsandpar_mod
@@ -1535,6 +1549,7 @@ end subroutine Txinv_transform
 
 
 !=======================================================================
+!> @brief Multiplies by the right eigenvector matrix of the z-flux Jacobian.
 subroutine Tz_transform(n1, n2, n3, dq,  rho, vel, c, qsq, g33, g_11, g_22, g_33)
 
     use refsandpar_mod
@@ -1598,6 +1613,7 @@ end subroutine Tz_transform
 
 
 !=======================================================================
+!> @brief Multiplies by the inverse eigenvector matrix of the z-flux Jacobian.
 subroutine Tzinv_transform(n1, n2, n3, dq,  rho, vel, c, qsq, g_11, g_22, g_33)
 
     use refsandpar_mod
@@ -1672,6 +1688,7 @@ end subroutine Tzinv_transform
 
 
 !=======================================================================
+!> @brief Applies N^{-1} = T_xi^{-1} T_zeta between the z and x sweeps.
 subroutine Ninv_transform(n1, n2, n3, dq, g_11, g_33)
 
     use refsandpar_mod

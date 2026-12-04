@@ -1,3 +1,7 @@
+!> @file pentadiagonal.f90
+!! @brief Serial and distributed pentadiagonal solvers (implicit x and z sweeps).
+!! @see time_diag
+
 
 !==========================================================================
 ! A set of wrapper routines for calling new pentadiagonal solvers
@@ -6,6 +10,7 @@
 ! R. Bhaskaran, December 26th, 2008
 ! -------------------------------------------------------------------------
 
+!> @brief Distributed pentadiagonal solver (implicit sweeps).
 subroutine MPI_pentaDiagonalM(a, b, c, d, e, r, n, lot, icomm)
 
      implicit none
@@ -27,6 +32,7 @@ end subroutine MPI_pentaDiagonalM
 
 
 
+!> @brief Distributed periodic pentadiagonal solver (implicit sweeps on O-grids).
 subroutine MPI_pentaPeriodicM(a, b, c, d, e, r, n, lot, icomm)
 
      implicit none

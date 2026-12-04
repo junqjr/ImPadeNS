@@ -1,7 +1,13 @@
+!> @file misc_filters.f90
+!! @brief Periodic x filter and wall-normal filter with graded strength (implicit blocks).
+!! @see disc_filter
+
 
 ! Provisional legacy routines for filtering without holes - 
 ! should use the new hole aware filters
 
+!> @brief Periodic compact filter along x (calls zfilt on transposed lines); only valid for grids periodic in x.
+!! @see disc_filter
 subroutine xfilt(n, lot, g, alfa, icomm)
 
     implicit none
@@ -30,6 +36,8 @@ subroutine xfilt(n, lot, g, alfa, icomm)
 end subroutine xfilt
 
 
+!> @brief Wall-normal compact filter whose strength is ramped over nfilt points near the selected ends (implicit blocks: outer boundary only).
+!! @see disc_filter
 subroutine yfilt(n1, n2, n3, g, nfilt, alfamin, lflag, uflag)
     implicit none
 
