@@ -321,7 +321,7 @@ subroutine writeoutavg2D(fname, index, filetype, datatype)
           call cg_goto_f(index_soln,index_base,ier,'BaseIterativeData_t',1,'end')
           if (ier .ne. CG_OK) call cg_error_exit_f
 
-          call cg_array_write_f('TimeValues',RealDouble,1,1,time,ier)
+          call cg_array_write_f('TimeValues',RealDouble,1,int(1,cgsize_t),time,ier)
           if (ier .ne. CG_OK) call cg_error_exit_f
             
           call cg_simulation_type_write_f(index_soln,index_base,TimeAccurate,ier)
