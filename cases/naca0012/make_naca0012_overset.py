@@ -166,8 +166,23 @@ def line_labels(active, periodic):
 
 
 # ---------------------------------------------------------------------
-def main():
-    ap = argparse.ArgumentParser(description=__doc__,
+PRESETS = {
+    "subsonic":   dict(mach=0.4, reynolds=5000.0, aoa=5.0, gamma=1.4, prandtl=0.72,
+                       sutherland=0.4, twall=None, lad="off"),
+    "supersonic": dict(mach=2.0, reynolds=10000.0, aoa=5.0, gamma=1.31, prandtl=0.747,
+                       sutherland=0.07182, twall=0.75, lad="D2-0",
+                       nxo=192, ny=64, nzo=16, nxh=160),
+}
+
+
+def main(argv=None, body=None, presets=None, doc=None, defaults=None):
+    """Build the case.  Other bodies reuse this driver (see
+    ../cylinder_overset/make_cylinder_overset.py):
+      body(args, nxo, nyo) -> O-grid object with the OGrid interface,
+      presets              -> {name: {option: value}} replacing PRESETS,
+      defaults             -> parser defaults (e.g. preset, output directory)."""
+    presets = PRESETS if presets is None else presets
+    ap = argparse.ArgumentParser(description=doc or __doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--nxo", type=int, default=256, help="O-grid points around the airfoil")
     ap.add_argument("--ny", type=int, default=96,
@@ -184,7 +199,7 @@ def main():
     ap.add_argument("--lz", type=float, default=0.2, help="span (chords)")
     ap.add_argument("--fringe", type=int, default=3, help="H-grid fringe width (points) around the hole")
     ap.add_argument("--orecv", type=int, default=4, help="O-grid outer rows filled from the H-grid")
-    ap.add_argument("--preset", choices=["subsonic", "supersonic"], default="subsonic",
+    ap.add_argument("--preset", choices=list(presets), default=list(presets)[0],
                     help="subsonic: Ma 0.4, Re 5000, gamma 1.4, no shock capturing; "
                          "supersonic: Ma 2, gamma 1.31, Pr 0.747, S_mu 0.07182, cooled wall "
                          "Tw/Tinf 0.75 (as in the turbine papers), LAD-D2-0 on, Re 10000, "
@@ -215,21 +230,18 @@ def main():
     ap.add_argument("--nsteps", type=int, default=50)
     ap.add_argument("--sponge", type=int, default=16, help="sponge points at H-grid inflow/outflow")
     ap.add_argument("--sgs", action="store_true")
+    ap.add_argument("--thermal-ic", action="store_true",
+                    help="initial temperature blended from T_wall to T_inf across the same "
+                         "near-wall layer as the velocity (constant pressure); avoids the "
+                         "start-up jump with a hot wall")
     ap.add_argument("--no-plot", action="store_true")
     ap.add_argument("-o", "--out", default="naca0012_overset")
-    args = ap.parse_args()
-    presets = {
-        "subsonic":   dict(mach=0.4, reynolds=5000.0, aoa=5.0, gamma=1.4, prandtl=0.72,
-                           sutherland=0.4, twall=None, lad="off"),
-        "supersonic": dict(mach=2.0, reynolds=10000.0, aoa=5.0, gamma=1.31, prandtl=0.747,
-                           sutherland=0.07182, twall=0.75, lad="D2-0",
-                           nxo=192, ny=64, nzo=16, nxh=160),
-    }
+    if defaults:
+        ap.set_defaults(**defaults)
+    args = ap.parse_args(argv)
+    # preset values apply to the options not given explicitly on the command line
     for k, v in presets[args.preset].items():
-        if k in ("nxo", "ny", "nzo", "nxh"):
-            if getattr(args, k) == ap.get_default(k):
-                setattr(args, k, v)
-        elif getattr(args, k) is None:
+        if getattr(args, k) is None or getattr(args, k) == ap.get_default(k):
             setattr(args, k, v)
 
     nxo, nyo, nzo = args.nxo, args.ny, args.nzo
@@ -250,7 +262,7 @@ def main():
     out = lambda f: os.path.join(args.out, f)
 
     # ---------------- grids ----------------
-    og = OGrid(nxo, nyo, args.ro, args.d1)
+    og = body(args, nxo, nyo) if body else OGrid(nxo, nyo, args.ro, args.d1)
     Io, Jo = np.arange(1, nxo + 1.0), np.arange(1, nyo + 1.0)
     locs_o = {1: (Io, Jo), 2: (Io - 0.5, Jo), 3: (Io, Jo - 0.5), 4: (Io - 0.5, Jo - 0.5)}
     MO = {l: metrics_at(og, *locs_o[l]) for l in locs_o}
@@ -425,20 +437,32 @@ def main():
 
     def qfield(M, locs, nz, damp):
         def U(l):
+            # a body may supply its own start-up velocity field (complex u + i v,
+            # e.g. potential flow), otherwise the flow starts uniform
+            if hasattr(og, "ic_velocity"):
+                u0 = og.ic_velocity(M[l]["Z"], Uinf)
+            else:
+                u0 = Uinf + 0 * M[l]["J"]
             if damp:
-                return Uinf * np.tanh(og.D(locs[l][1])[None, :] / delta) + 0 * M[l]["J"]
-            return Uinf + 0 * M[l]["J"]
+                return u0 * np.tanh(og.D(locs[l][1])[None, :] / delta)
+            return u0
 
         def contra(l, a):
             u = U(l)
             return a.real * u.real + a.imag * u.imag
 
+        def rho(l):
+            if damp and args.thermal_ic:
+                w = np.tanh(og.D(locs[l][1])[None, :] / delta) + 0 * M[l]["J"]
+                return rinf / (Twall / Tinf + (1.0 - Twall / Tinf) * w)
+            return rinf + 0 * M[l]["J"]
+
         nxl, nyl = M[1]["J"].shape
         q = np.zeros((nxl, nyl, nz, 5))
-        E = pinf / (GAMMA - 1.0) + 0.5 * rinf * np.abs(U(1)) ** 2
-        q[..., 0] = (M[1]["J"] * rinf)[:, :, None]
-        q[..., 1] = (M[2]["J"] * rinf * contra(2, M[2]["a1"]))[:, :, None]
-        q[..., 2] = (M[3]["J"] * rinf * contra(3, M[3]["a2"]))[:, :, None]
+        E = pinf / (GAMMA - 1.0) + 0.5 * rho(1) * np.abs(U(1)) ** 2
+        q[..., 0] = (M[1]["J"] * rho(1))[:, :, None]
+        q[..., 1] = (M[2]["J"] * rho(2) * contra(2, M[2]["a1"]))[:, :, None]
+        q[..., 2] = (M[3]["J"] * rho(3) * contra(3, M[3]["a2"]))[:, :, None]
         q[..., 4] = (M[1]["J"] * E)[:, :, None]
         return q
 

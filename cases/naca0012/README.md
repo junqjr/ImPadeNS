@@ -13,7 +13,7 @@ It is a test and benchmark case, not a validated simulation. The flow starts imp
 
 | File | Purpose |
 |---|---|
-| `make_naca0012_overset.py` | Same inputs for the two-block overset case, including `interp.dat` (donor cells and interpolation coordinates) and the hole/fringe labels; also draws `overset_grid.png`. |
+| `make_naca0012_overset.py` | Same inputs for the two-block overset case, including `interp.dat` (donor cells and interpolation coordinates) and the hole/fringe labels; also draws `overset_grid.png`. Its `main()` takes a body hook, which `../cylinder_overset` uses. |
 | `make_naca0012_case.py` | Writes every input the solver reads: `stagrid.dat`, `flags.dat`, `interp.dat`, `metrics.dat`, `steady_3D.dat`, `parameters.inp`, `spongedefs.inp`. |
 | `compare_restart.py` | Compares two `rstfile.xxx` files: bitwise, then the maximum difference per variable. |
 | `run_compare.sh` | Generates the case (single block by default, two blocks with `GEN=overset`), runs both executables, compares the restart files and prints the speedup. |
@@ -22,7 +22,7 @@ It is a test and benchmark case, not a validated simulation. The flow starts imp
 
 - **Airfoil.** NACA0012, cut where the half-thickness equals 0.01 chord and closed with a circular cap of that radius, so the trailing edge is resolved by about 17 points. Because of the cut, the airfoil ends at x ≈ 0.94.
 - **Point distribution.** Surface points are clustered at the leading and trailing edges.
-- **O-grid layout.** The O-grid is periodic in x (`xbc = -200`). The wall is the v-node `j = 1` (`ybc(1) = 0`, isothermal wall as hard-wired in `runmode_mod`). The far field is a circle of radius 10 chords with a sponge (`ybc(2) = 100`).
+- **O-grid layout.** The O-grid is periodic in x (`xbc = -200`). The wall is the v-node `j = 1` (`ybc(1) = 0`, isothermal wall, the default; an optional `wallbc.inp` containing `adiabatic` switches it). The far field is a circle of radius 10 chords with a sponge (`ybc(2) = 100`).
 - **Mapping.** The mapping is analytic: a trigonometric series along the airfoil and closed form in the wall-normal direction. So `dydx`, `g^ij`, `g_ij`, `sqrt(g)` and the Christoffel symbols are exact at the rho-, u-, v- and corner nodes.
 - **Conventions.** The generator follows the conventions it reads from the sources: ds = 1, u-node at i−1/2, v-node at j−1/2, location index 1 = rho, 2 = u, 3 = v, 4 = corner, and `dydx = (x_ξ, x_η, y_ξ, y_η)`.
 - **Your own preprocessor.** If you have one, check its `metrics.dat` against this one on the same grid before relying on the case for physics.
