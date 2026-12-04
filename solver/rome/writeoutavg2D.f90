@@ -42,6 +42,14 @@ subroutine writeoutavg2D(fname, index, filetype, datatype)
 
   integer               :: m, im, kk
 
+    ! The CGNS zone layout below is hard-wired for the 2-block turbine setup
+    ! (do igrid = 1,2, nzones_aux). Skip CGNS output for other block counts
+    ! so that single-block cases (e.g. cases/naca0012) can run.
+    if (Ngrid /= 2) then
+      if (myrank == 0) write(*,*) ' WARNING: CGNS output skipped (only implemented for Ngrid = 2)'
+      return
+    endif
+
   aoa = 0.0d0
 
   allocate(Ifst(Ngrid), Ilst(Ngrid), Kfst(Ngrid), Klst(Ngrid))

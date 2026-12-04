@@ -1,0 +1,4 @@
+naca0012_case/
+naca0012_compare/
+*.dat
+__pycache__/

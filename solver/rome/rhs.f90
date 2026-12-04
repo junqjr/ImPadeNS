@@ -277,7 +277,7 @@ subroutine fluxevaluate(ig, n1, n2, n3, q, qflux, musgs, ccipr, ducros, muArt_s,
 
         end do
 
-        !end if
+        end if   ! n3 == 1: 2-D, only omega_z is non-zero (omega_z was skipped for n3 == 1)
 
         ! omega_z !
         ! u2,1 contribution -- shift tau to rho node first
@@ -316,7 +316,6 @@ subroutine fluxevaluate(ig, n1, n2, n3, q, qflux, musgs, ccipr, ducros, muArt_s,
         omega = sqrt( tmpQ(:,:,:,1)**2 + tmpQ(:,:,:,2)**2 + tmpQ(:,:,:,3)**2 )
 
         deallocate(tmpQ, tmp5, tmp6)
-      end if
     endif
 
     ! Evaluate artificial viscosity/diffusivity for shock capturing

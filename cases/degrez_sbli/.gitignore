@@ -1,0 +1,6 @@
+degrez_case/
+*.dat
+rstfile.*
+*.png
+wall.csv
+__pycache__/

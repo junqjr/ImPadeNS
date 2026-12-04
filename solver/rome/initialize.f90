@@ -59,6 +59,7 @@ subroutine initialize()
     integer, allocatable :: ggrid_labels(:,:,:,:), gflow_labels(:,:,:,:)
     real, allocatable :: sbDistFuncGlobalStream(:), sbDistFuncGlobalSpan(:)
     logical :: bIsUsingExtFunction
+    logical :: haveWallFile
 
     gridfile    = 10
     metricfile  = 11
@@ -640,6 +641,13 @@ subroutine initialize()
        allocate(shockvars(igrid)%muArt_s(n1, n2, n3))
        allocate(shockvars(igrid)%muArt_b(n1, n2, n3))
        allocate(shockvars(igrid)%kArt(n1, n2, n3))
+       ! The sensors/coefficients of a disabled LAD term are never computed
+       ! but are written to the func files: start from zero
+       shockvars(igrid)%shear_sensor = 0.d0
+       shockvars(igrid)%ducros       = 0.d0
+       shockvars(igrid)%muArt_s      = 0.d0
+       shockvars(igrid)%muArt_b      = 0.d0
+       shockvars(igrid)%kArt         = 0.d0
        allocate(shockvars(igrid)%delta(n1, n2, 2, 2))
 
        ! Allocate variables needed for boundary conditions
@@ -870,6 +878,19 @@ subroutine initialize()
     call MPI_BCAST(usebodyforce,     1, MPI_LOGICAL, 0, MPI_COMM_WORLD, ierr)
     call MPI_BCAST(useSlurm,     1, MPI_LOGICAL, 0, MPI_COMM_WORLD, ierr)
 
+    ! Optional wall thermal condition (default: isothermal, value of runmode_mod)
+    if (myrank==0) then
+        inquire(file='wallbc.inp', exist=haveWallFile)
+        if (haveWallFile) then
+            open(unit=inputfile, file='wallbc.inp', form='formatted')
+            read(inputfile,*) wallBC
+            close(inputfile)
+        endif
+        if (wallBC /= 'isothermal' .and. wallBC /= 'adiabatic') stop 'wallbc.inp: use isothermal or adiabatic'
+        write(*,*) ' Wall boundary condition: ', trim(wallBC)
+    endif
+    call MPI_BCAST(wallBC, len(wallBC), MPI_CHARACTER, 0, MPI_COMM_WORLD, ierr)
+
    call MPI_BCAST( Asp, 1, MPI_REAL8, 0, MPI_COMM_WORLD, ierr)
     call MPI_BCAST( Nsp, 1, MPI_INTEGER, 0, MPI_COMM_WORLD, ierr)
 
@@ -1008,8 +1029,8 @@ subroutine initialize()
         call MPI_BCAST(Nzsteady, Ngridsteady, MPI_INTEGER, 0, MPI_COMM_WORLD, ierr)
 
         if (myrank==0) then
-          print *, grids(1)%Nz, grids(2)%Nz
-          print *, Nzsteady(1), Nzsteady(2)
+          if (ngrid > 1) print *, grids(1)%Nz, grids(2)%Nz
+          if (ngrid > 1) print *, Nzsteady(1), Nzsteady(2)
         end if      
 
         do igrid=1,Ngrid
