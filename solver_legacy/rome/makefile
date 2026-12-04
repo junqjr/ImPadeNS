@@ -1,0 +1,86 @@
+#=======================================================================
+# User definitions
+#
+NAME = codigo
+
+F90FILES = data.f90 main.f90 mpi_setup.f90 initialize.f90 body_force.f90 xops.mpi.f90 yops.f90 zops.mpi.f90 pade_ops.f90 pade_ops.mpi.f90 tridiagonal.f90 pentadiagonal.f90 polydiagonal.f90 penta1bc.f90 simulate.f90 rhs_aux.f90 transform.f90 interpStencil.f90 timestep.f90 rhs.f90 sgsmodel.f90 testfilter.f90 mean.f90 sponge.f90 misc_filters.f90 lhs.f90 inout.f90 gendist.f90 orgDist.f90 interface.f90 parallelio.f90 writeout_CGNS_full.f90 writeoutavg2D.f90 rwrestart.f90 nantest.f90 gaussianFilter.f90 miscFlowQuantities.f90 wallBC.f90 suctionBlowing.f90 update_timestep.f90 probe.f90
+
+# Inter Architecture settings
+#ARCH = -D_REENTRANT -r8 -pc 64 -Kieee -Mnobuiltin -byteswapio -Mprof=mpi,time
+#ARCH = -D_REENTRANT -r8 -pc 64 -Kieee -Mnobuiltin -byteswapio
+#ARCH = -D_REENTRANT -r8 -pc 64 -convert big_endian
+#ARCH = -D_REENTRANT -r8 -convert big_endian -qmkl -B$(PWD)/libs 
+ARCH = -heap-arrays -D_REENTRANT -r8 -convert big_endian -qmkl -B$(PWD)/libs
+
+LIBS =  -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -lmkl_lapack95_lp64 -lmkl_blas95_lp64 -lcgns
+
+#MKLPATH = /usr/local/intel2013/mkl/lib/intel64
+#MKLINCLUDE = /usr/local/intel2013/include
+#LIBS =  -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -lmkl_lapack95_lp64 -lmkl_blas95_lp64 -lcgns
+# HAMADA #LIBS = -lmkl_intel_lp64 -lmkl_sequential -lmkl_core -lm -lmkl_lapack95_lp64 -lmkl_blas95_lp64 -lcgns
+
+#=======================================================================
+# Standard definitions
+#
+OFILES = $(F90FILES:.f90=.o) $(F77FILES:.f=.o) $(CFILES:.c=.o)
+
+# Compilers
+#F90 = mpif90 $(ARCH) 
+#F77 = mpif77 $(ARCH)
+#CC  = mpicc $(ARCH)
+#LD  = mpif90 $(ARCH)
+
+#F90 = ifort $(ARCH)
+#F77 = ifort $(ARCH)
+#CC  = icc $(ARCH)
+#LD  = ifort $(ARCH)
+
+#NEW CLUSTER
+#F90 = mpiifort $(ARCH)
+F90 = mpiifx $(ARCH)
+F77 = mpif77 $(ARCH)
+CC  = mpicc $(ARCH)
+#HAMADA #CC  = mpicc $(ARCH)
+#LD  = mpiifort $(ARCH)
+LD  = mpiifx $(ARCH)
+ 
+
+VPATH = obj
+.SUFFIXES:
+.SUFFIXES: .out .o .f90 .f .c .inc .h
+
+#=======================================================================
+# Targets and dependencies
+#
+default:: opt
+all:: a.out
+debug ::	
+	@make all "FLAGS = -O0 -ftrapuv -gen-interfaces -warn interfaces -heap-arrays -debug all -g -traceback -check uninit -check format -check output_conversion $(FLAGS)"
+	
+opt::
+	@make all "FLAGS =-heap-arrays -O2 -fp-model precise -march=core-avx2 -align array64byte -fma -ftz -fomit-frame-pointer $(FLAGS)"
+	#@make all "FLAGS =-heap-arrays -O2 -march=core-avx2 $(FLAGS)"
+	#@make all "FLAGS =-heap-arrays -xHost -O2 -fp-model precise -march=core-avx2 -align array64byte -fma -ftz -fomit-frame-pointer $(FLAGS)"
+	#@make all "FLAGS =-heap-arrays -O2 $(FLAGS)"
+	#@rm -rf *genmod.f90 *mod.mod
+static::
+	@make all "FLAGS =-heap-arrays -static -O2  $(FLAGS)"
+clean::
+	clear; rm -rf obj a.out *.kmo *.mod *genmod.f90 *genmod.mod $(NAME)
+
+a.out: obj $(OFILES)
+	@echo "$(LD) $(OFILES) $(LIBS)"
+	@cd obj; $(LD) $(OFILES) $(LIBS); mv a.out ../$(NAME)
+obj:
+	mkdir obj
+
+#=======================================================================
+# Compilation rules
+#
+.f90.o:
+	$(F90) $(FLAGS) -c $*.f90 -o obj/$*.o
+.f.o:
+	$(F77) $(FLAGS) -c $*.f -o obj/$*.o
+.c.o:
+	$(CC) $(FLAGS) -c $*.c -o obj/$*.o
+

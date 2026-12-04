@@ -35,6 +35,7 @@ In the generated HTML, *Files* and *Functions/Subroutines* list every routine wi
 
 ```
 solver/rome/     Fortran sources (makefile for Intel oneAPI on Irene / Jean-Zay)
+solver_legacy/   reference copy without the optimized x-direction solvers (bitwise-identical results)
 solver/tests/    unit test and micro-benchmark of the x-direction operators (optimized branch)
 cases/           test-case generators (Python): naca0012, degrez_sbli, cylinder_overset
 papers/          publications that used the solver
@@ -51,10 +52,11 @@ make -C latex                       # optional: PDF manual docs/latex/refman.pdf
 
 Doxygen ≥ 1.9 is required; Graphviz (`dot`) is used for the call graphs. The generated `html/` and `latex/` directories are not version controlled.
 
-# Branches {#main_branches}
+# Optimized and legacy solvers {#main_branches}
 
-| Branch | Content |
+| Folder | Content |
 |---|---|
-| `main` | original code |
-| `baseline/naca0012-test` | original code plus portability and bug fixes, test cases, this documentation |
-| `perf/batched-x-pade` | baseline plus the optimized x-direction compact solvers (`pade_cache.f90`): LU caching and batching of k-planes; bitwise identical results |
+| `solver/rome` | current solver: bug fixes, test-case support, documentation comments, optimized x-direction compact solvers (`pade_cache.f90`: LU caching and batching of k-planes) |
+| `solver_legacy/rome` | the same solver without the x-direction optimization, kept as a reference; results are bitwise identical |
+
+The original code before any change is commit `26503f8` in the history.
