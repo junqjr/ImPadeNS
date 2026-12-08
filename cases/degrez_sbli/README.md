@@ -16,6 +16,8 @@ Only the generator is in the repository. The case files (`*.dat`, about 3 MB for
 | File | Purpose |
 |---|---|
 | `make_degrez_case.py` | Writes `stagrid.dat`, `flags.dat`, `interp.dat`, `metrics.dat`, `steady_3D.dat`, `parameters.inp`, `spongedefs.inp`, `wallbc.inp`, `case.json`. |
+| `make_scaling_cases.py` | Builds strong- or weak-scaling suites (several grids/decompositions, fixed number of steps) and a `run_all.sh`. See *Scaling studies* below. |
+| `collect_scaling.py` | Reads the logs of a suite and writes `scaling.csv` (time per step, speed-up, efficiency). |
 | `degrez_postprocess.py` | Wall pressure, C_f, separation and reattachment from a restart file. Writes `wall.csv`, `degrez_wall.png` and `degrez_field.png`. With `--residual A B` it compares two restarts to check steadiness. |
 
 ## Usage
@@ -27,6 +29,8 @@ cd degrez_case && mpirun -np 4 /path/to/codigo
 python3 ../degrez_postprocess.py .                   # newest rstfile.*
 python3 ../degrez_postprocess.py . --exp degrez_exp.csv   # with your digitised p_w/p_inf
 ```
+
+CGNS output: the case is one block (`Ngrid = 1`, first record of `stagrid.dat`) with one spanwise plane (`nz = 1`). The solver writes `grid.cgns`, `qoutNNNNNN.cgns` and `funcNNNNNN.cgns` (3-D zones with a single k-plane) and, because `nz = 1`, the proper 2-D files `2D/grid_2D.cgns` and `2D/qoutNNNNNN_2D.cgns` every `fresult2DOut`. Open the `2D/` files in ParaView/Tecplot.
 
 `python3 make_degrez_case.py --help` lists all options: grid size and clustering, domain, wall condition, LAD on/off, sponges, CFL, simulated time and number of restart files.
 
@@ -40,7 +44,34 @@ python3 ../degrez_postprocess.py . --exp degrez_exp.csv   # with your digitised 
 - **Top boundary.** Generic boundary condition with a 12-point sponge.
 - **Wall.** The adiabatic wall is read from `wallbc.inp`. The solver now reads this optional file; without it the wall stays isothermal as before.
 - **Time step.** Fixed. `--cfl` is the (U+c) CFL on the finest Δx. CFL 0.5 and 1.0 have been run; earlier attempts at 1.0 diverged before the outflow sponge was added.
-- **Partitioning.** px ≥ 4 is required: with px = 2 the non-periodic implicit x-ADI diverged at the first step.
+- **Partitioning.** px ≥ 4 is required: with px = 2 the non-periodic implicit x-ADI diverged at the first step. y is never split. In 3-D (`--nz > 1`, periodic span `--lz`) the span can be split with `--pz`: pz = 1 or pz ≥ 3, with nz/pz ≥ 8. pz = 2 corrupts memory in the periodic implicit z solver; the solver now stops with an error message instead.
+- **3-D time step.** In 3-D the CFL also covers Δz = lz/nz. With Δz < Δx and a z acoustic CFL near 1, the extruded case diverged within ~5 steps. Very coarse wall-normal grids (ny = 64) also diverged in 3-D, so keep ny ≥ 128.
+
+## Scaling studies
+
+The grid size is set with `--nx --ny --nz` (and the domain with `--x0 --x1 --ytop --lz`). The decomposition is set with `--px --pz` (MPI ranks = px·pz). `--steps N` runs exactly N time steps, which is what a benchmark needs.
+
+```bash
+# one bigger case
+python3 make_degrez_case.py -o big --nx 1280 --ny 256 --nz 64 --lz 0.1 --px 32 --pz 4 --steps 100 --nout 1
+
+# strong scaling: one grid, several decompositions
+python3 make_scaling_cases.py strong --grid 1024x128x64 --ranks 4x1 8x1 16x1 16x4 32x4 64x4 -o strong
+# weak scaling: same points per rank, the grid grows (x refined, span = nz*dz)
+python3 make_scaling_cases.py weak --per-rank 64x128x16 --ranks 4x1 8x1 16x1 16x4 32x4 64x4 -o weak
+# add --dry-run to list the cases and their points per rank first
+
+CODIGO=/path/to/codigo MPIRUN=mpirun ./strong/run_all.sh     # MPIRUN=srun on SLURM
+python3 collect_scaling.py strong                              # -> strong/scaling.csv
+```
+
+`collect_scaling.py` takes the time per step from the time-loop clock that rank 0 prints at each step (`Total sim. time`), leaving out the first 3 steps. So initialisation and the grid/restart output are excluded. Strong efficiency is (t₁·n₁)/(t_N·n_N); weak efficiency is t₁/t_N.
+
+Notes:
+- y is not decomposed. In weak scaling only nx and nz grow, so the per-rank cost of the y solves stays the same while the distributed x and z reduced systems grow with px and pz. That is part of what the test measures.
+- Refining x shortens the time step. The step count is fixed, so the cost per step is still comparable.
+- Rank 0 gathers the whole field for CGNS output and restarts. For very large grids, keep `--nout 1`, and check the memory of the first node.
+- Pin the ranks (e.g. `mpirun --bind-to core`, `srun --cpu-bind=cores`), and repeat each run 2–3 times.
 
 ## Solver fixes this case needed (in `solver/rome`, both branches)
 
