@@ -16,6 +16,8 @@ Only the generator is in the repository. The case files (`*.dat`, about 3 MB for
 | File | Purpose |
 |---|---|
 | `make_degrez_case.py` | Writes `stagrid.dat`, `flags.dat`, `interp.dat`, `metrics.dat`, `steady_3D.dat`, `parameters.inp`, `spongedefs.inp`, `wallbc.inp`, `case.json`. |
+| `make_comparison.py` | Sets up the same 3-D case for the legacy and the optimised solver, with `run.sbatch` files and `submit_both.sh`. |
+| `compare_runs.py` | Compares two runs: time per step, speed-up, and differences between their restart files. |
 | `make_scaling_cases.py` | Builds strong- or weak-scaling suites (several grids/decompositions, fixed number of steps) and a `run_all.sh`. See *Scaling studies* below. |
 | `collect_scaling.py` | Reads the logs of a suite and writes `scaling.csv` (time per step, speed-up, efficiency). |
 | `degrez_postprocess.py` | Wall pressure, C_f, separation and reattachment from a restart file. Writes `wall.csv`, `degrez_wall.png` and `degrez_field.png`. With `--residual A B` it compares two restarts to check steadiness. |
@@ -46,6 +48,18 @@ CGNS output: the case is one block (`Ngrid = 1`, first record of `stagrid.dat`) 
 - **Time step.** Fixed. `--cfl` is the (U+c) CFL on the finest Δx. CFL 0.5 and 1.0 have been run; earlier attempts at 1.0 diverged before the outflow sponge was added.
 - **Partitioning.** px ≥ 4 is required: with px = 2 the non-periodic implicit x-ADI diverged at the first step. y is never split. In 3-D (`--nz > 1`, periodic span `--lz`) the span can be split with `--pz`: pz = 1 or pz ≥ 3, with nz/pz ≥ 8. pz = 2 corrupts memory in the periodic implicit z solver; the solver now stops with an error message instead.
 - **3-D time step.** In 3-D the CFL also covers Δz = lz/nz. With Δz < Δx and a z acoustic CFL near 1, the extruded case diverged within ~5 steps. Very coarse wall-normal grids (ny = 64) also diverged in 3-D, so keep ny ≥ 128.
+
+## Legacy vs optimised solver
+
+`make_comparison.py` sets up the same 3-D case twice. `degrez_case/` runs `solver_legacy/rome/codigo` with job name `degrez`, and `degrez_case_opt/` runs `solver/rome/codigo` with job name `degrez_opt`. Each folder gets a `run.sbatch`, and the script also writes `submit_both.sh`, which queues the optimised run after the legacy one so that the two never share the machine. Outputs of an earlier run are moved to `previous_<date>/`, not deleted.
+
+```bash
+python3 make_comparison.py        # 640 x 128 x 64 = 5.2 M points, px = 5, pz = 4 (20 ranks), 200 steps
+./submit_both.sh
+python3 compare_runs.py degrez_case degrez_case_opt    # time per step, speed-up, restart files
+```
+
+`compare_runs.py` reads the newest `*.out` of each folder for the timings, using the same method as `collect_scaling.py`. It then compares every restart file the two runs have in common. The two builds should give bitwise-identical restart files: a 3-D 4-rank test was identical. Any difference larger than round-off points to a bug. The default case needs about 12 GB in total. The jobs ask for `--exclusive` so that other jobs don't disturb the timings; use `--no-exclusive` to turn this off.
 
 ## Scaling studies
 
