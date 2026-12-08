@@ -28,6 +28,8 @@ python3 ../degrez_postprocess.py .                   # newest rstfile.*
 python3 ../degrez_postprocess.py . --exp degrez_exp.csv   # with your digitised p_w/p_inf
 ```
 
+CGNS output: the case is one block (`Ngrid = 1`, first record of `stagrid.dat`) with one spanwise plane (`nz = 1`). The solver writes `grid.cgns`, `qoutNNNNNN.cgns` and `funcNNNNNN.cgns` (3-D zones with a single k-plane) and, because `nz = 1`, the proper 2-D files `2D/grid_2D.cgns` and `2D/qoutNNNNNN_2D.cgns` every `fresult2DOut`. Open the `2D/` files in ParaView/Tecplot.
+
 `python3 make_degrez_case.py --help` lists all options: grid size and clustering, domain, wall condition, LAD on/off, sponges, CFL, simulated time and number of restart files.
 
 ## Set-up

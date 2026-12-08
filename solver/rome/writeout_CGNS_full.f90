@@ -25,32 +25,31 @@ module output_CGNS_mod
   integer(kind=4)    :: index_field, index_coord
  
   integer(kind=4)    :: ier
+  integer(kind=4)    :: ig_gap   ! block index used when closing periodic gaps
   integer(kind=4)    :: location
 
   contains
 
   subroutine CGNS_output_setup
-    use griddefs_mod, only: grids
+    use griddefs_mod, only: grids, Ngrid
     implicit none
+    integer :: ig
 
-    !particao do dominio de output
-    if (allocated(nzones_aux) .eqv. .false.) allocate(nzones_aux(0:2))
+    ! One output zone per grid block covering the whole block. Blocks that
+    ! are periodic in x (O-grids) get one extra column, a copy of column 1,
+    ! so that the written zone closes the periodic gap.
+    if (.not. allocated(nzones_aux)) allocate(nzones_aux(0:Ngrid))
     nzones_aux(0) = 0
-    nzones_aux(1) = 1
-    nzones_aux(2) = 1
+    nzones_aux(1:Ngrid) = 1
 
-    if (allocated(nxi) .eqv. .false.) allocate(nxi(maxval(nzones_aux),2))
-    if (allocated(nxf) .eqv. .false.) allocate(nxf(maxval(nzones_aux),2))
+    if (.not. allocated(nxi)) allocate(nxi(maxval(nzones_aux),Ngrid))
+    if (.not. allocated(nxf)) allocate(nxf(maxval(nzones_aux),Ngrid))
 
-    ! One output zone per grid block covering the whole block
-    ! (was hard-coded to the turbine sizes: 1680 and 960)
-    nxi(:,1) = [1]
-    nxf(:,1) = [grids(1)%nx]
-    nxi(:,2) = [1]
-    nxf(:,2) = [grids(2)%nx]
-
-    !fechar o GAP           !XXX
-    nxf(nzones_aux(1),1) = nxf(nzones_aux(1),1) + 1 !XXX
+    do ig = 1, Ngrid
+      nxi(1,ig) = 1
+      nxf(1,ig) = grids(ig)%nx
+      if (grids(ig)%grid_pnflags(1) == 'p') nxf(1,ig) = grids(ig)%nx + 1
+    enddo
 
 !    !particao do dominio de output
 !    if (allocated(nzones_aux) .eqv. .false.) allocate(nzones_aux(0:2))
@@ -101,7 +100,7 @@ end module
 !
 
 !=======================================================================
-!> @brief CGNS output (flow field, LAD functions, grid); skipped when ngrid /= 2.
+!> @brief CGNS output (flow field, LAD functions, grid), for any number of grid blocks.
 subroutine writeout(fname, index, filetype, datatype)
 ! ----------------------------------------------------------------------
 ! Subroutine for writing grid and solution files using serial I/O.
@@ -145,13 +144,6 @@ subroutine writeout(fname, index, filetype, datatype)
 
     integer               :: m, im, kk
 
-    ! The CGNS zone layout below is hard-wired for the 2-block turbine setup
-    ! (do igrid = 1,2, nzones_aux). Skip CGNS output for other block counts
-    ! so that single-block cases (e.g. cases/naca0012) can run.
-    if (Ngrid /= 2) then
-      if (myrank == 0) write(*,*) ' WARNING: CGNS output skipped (only implemented for Ngrid = 2)'
-      return
-    endif
 
     aoa = 0.0d0
 
@@ -348,16 +340,19 @@ subroutine writeout(fname, index, filetype, datatype)
                                      
                 enddo
                 
-                ! fechando o gap !XXX
-                n1 = grids(1)%nx !XXX
-                n2 = grids(1)%ny !XXX
-                n3 = grids(1)%nz !XXX
-                ib(n1+1,1:n2,1,1) = grids(1)%iblankg(1,1:n2) !XXX    
-                do k = 1,n3
-                  ib(n1+1,1:n2,k,1) = ib(1,1:n2,1,1) !XXX
-                enddo                 
-                q(n1+1,1:Ny_max,1:Nz_max,1:5,1) = q(1,1:Ny_max,1:Nz_max,1:5,1) !XXX
-                p(n1+1,1:Ny_max,1:Nz_max,    1) = p(1,1:Ny_max,1:Nz_max,    1) !XXX
+                ! close the periodic gap (column nx+1 = column 1) of every x-periodic block
+                do ig_gap = 1, Ngrid
+                  if (grids(ig_gap)%grid_pnflags(1) /= 'p') cycle
+                  n1 = grids(ig_gap)%nx
+                  n2 = grids(ig_gap)%ny
+                  n3 = grids(ig_gap)%nz
+                  ib(n1+1,1:n2,1,ig_gap) = grids(ig_gap)%iblankg(1,1:n2)
+                  do k = 1,n3
+                    ib(n1+1,1:n2,k,ig_gap) = ib(1,1:n2,1,ig_gap)
+                  enddo
+                  q(n1+1,1:Ny_max,1:Nz_max,1:5,ig_gap) = q(1,1:Ny_max,1:Nz_max,1:5,ig_gap)
+                  p(n1+1,1:Ny_max,1:Nz_max,    ig_gap) = p(1,1:Ny_max,1:Nz_max,    ig_gap)
+                enddo
                 
                 ! media em "Z"
                 do igrid = 1,ngrid
@@ -378,11 +373,11 @@ subroutine writeout(fname, index, filetype, datatype)
                 call cg_base_write_f(index_soln,'Base',3,3,index_base,ier)
                   if (ier .ne. CG_OK) call cg_error_exit_f
 
-                do igrid = 1,2
+                do igrid = 1,Ngrid
 
                   do im = 1,nzones_aux(igrid)
 
-                    m = im + nzones_aux(igrid-1)
+                    m = im + sum(nzones_aux(0:igrid-1))
 
                     !write(zonename,'(a4,i2)') 'Zone', m
                     write(zonename, "(a5,i1.1,a1,i4.4)") 'Zone_', igrid, '_', im
@@ -474,7 +469,7 @@ subroutine writeout(fname, index, filetype, datatype)
                 ! call cg_base_write_f(index_soln,'Base',2,2,index_base,ier)
                 !   if (ier .ne. CG_OK) call cg_error_exit_f
 
-                ! do igrid = 1,2                 
+                ! do igrid = 1,Ngrid                 
 
                 !     write(zonename, "(a5,i1.1,a5)") 'Zone_', igrid, '_0001'
 
@@ -655,15 +650,18 @@ subroutine writeout(fname, index, filetype, datatype)
                     
                 enddo
 
-                ! fechando o gap !XXX
-                n1 = grids(1)%nx !XXX
-                n2 = grids(1)%ny !XXX
-                n3 = grids(1)%nz !XXX
-                ib(n1+1,1:n2,1,1) = grids(1)%iblankg(1,1:n2) !XXX    
-                do k = 1,n3
-                  ib(n1+1,1:n2,k,1) = ib(1,1:n2,1,1) !XXX
-                enddo                 
-                q(n1+1,1:Ny_max,1:Nz_max,1:Nvars,1) = q(1,1:Ny_max,1:Nz_max,1:Nvars,1) !XXX
+                ! close the periodic gap (column nx+1 = column 1) of every x-periodic block
+                do ig_gap = 1, Ngrid
+                  if (grids(ig_gap)%grid_pnflags(1) /= 'p') cycle
+                  n1 = grids(ig_gap)%nx
+                  n2 = grids(ig_gap)%ny
+                  n3 = grids(ig_gap)%nz
+                  ib(n1+1,1:n2,1,ig_gap) = grids(ig_gap)%iblankg(1,1:n2)
+                  do k = 1,n3
+                    ib(n1+1,1:n2,k,ig_gap) = ib(1,1:n2,1,ig_gap)
+                  enddo
+                  q(n1+1,1:Ny_max,1:Nz_max,1:Nvars,ig_gap) = q(1,1:Ny_max,1:Nz_max,1:Nvars,ig_gap)
+                enddo
      
                 !open solution file
                 call cg_open_f(trim(fnamexx),CG_MODE_WRITE,index_soln,ier)
@@ -672,11 +670,11 @@ subroutine writeout(fname, index, filetype, datatype)
                 call cg_base_write_f(index_soln,'Base',3,3,index_base,ier)
                   if (ier .ne. CG_OK) call cg_error_exit_f
 
-                do igrid = 1,2
+                do igrid = 1,Ngrid
 
                   do im = 1,nzones_aux(igrid)
 
-                    m = im + nzones_aux(igrid-1)
+                    m = im + sum(nzones_aux(0:igrid-1))
 
                     !write(zonename,'(a4,i2)') 'Zone', m
                     write(zonename, "(a5,i1.1,a1,i4.4)") 'Zone_', igrid, '_', im
@@ -841,13 +839,16 @@ subroutine writeout(fname, index, filetype, datatype)
                 write(*,*)
                 write(*,*) ' Writing grid file 3D...'
                 
-                n1 = grids(1)%nx             !passar de 1 para N+1 !XXX
-                n2 = grids(1)%ny             !passar de 1 para N+1 !XXX
-                n3 = grids(1)%nz             !passar de 1 para N+1 !XXX
-            
-                xt(n1+1,:,:,1) = xt(1,:,:,1) !passar de 1 para N+1 !XXX
-                yt(n1+1,:,:,1) = yt(1,:,:,1) !passar de 1 para N+1 !XXX
-                zt(n1+1,:,:,1) = zt(1,:,:,1) !passar de 1 para N+1 !XXX
+                ! close the periodic gap (column nx+1 = column 1) of every x-periodic block
+                do ig_gap = 1, Ngrid
+                  if (grids(ig_gap)%grid_pnflags(1) /= 'p') cycle
+                  n1 = grids(ig_gap)%nx
+                  n2 = grids(ig_gap)%ny
+                  n3 = grids(ig_gap)%nz
+                  xt(n1+1,:,:,ig_gap) = xt(1,:,:,ig_gap)
+                  yt(n1+1,:,:,ig_gap) = yt(1,:,:,ig_gap)
+                  zt(n1+1,:,:,ig_gap) = zt(1,:,:,ig_gap)
+                enddo
 
                 call cg_open_f(trim(fnamexx),CG_MODE_WRITE,index_grid,ier)
                 if (ier .ne. CG_OK) call cg_error_exit_f
@@ -855,11 +856,11 @@ subroutine writeout(fname, index, filetype, datatype)
                 call cg_base_write_f(index_grid,'Base',3,3,index_base,ier)
                 if (ier .ne. CG_OK) call cg_error_exit_f
 
-                do igrid = 1,2
+                do igrid = 1,Ngrid
 
                     do im = 1,nzones_aux(igrid)
 
-                      m = im + nzones_aux(igrid-1)
+                      m = im + sum(nzones_aux(0:igrid-1))
 
                       write(zonename, "(a5,i1.1,a1,i4.4)") 'Zone_', igrid, '_', im
 
@@ -935,7 +936,7 @@ subroutine writeout(fname, index, filetype, datatype)
                 ! call cg_base_write_f(index_grid,'Base',2,2,index_base,ier)
                 ! if (ier .ne. CG_OK) call cg_error_exit_f
 
-                ! do igrid = 1,2
+                ! do igrid = 1,Ngrid
 
                 !     write(zonename, "(a5,i1.1,a5)") 'Zone_', igrid, '_0001'                  
 

@@ -12,6 +12,7 @@ subroutine simulate()
     use refsandpar_mod
     use models_mod, only: useslurm
     use mpidefs_mod
+    use griddefs_mod, only: grids, Ngrid
     implicit none
     integer :: it, foundNaN
     
@@ -150,7 +151,9 @@ subroutine simulate()
         ! Write spanwise flow solution and probes
         if(  dabs(time-(lastOutTime2D+fresult2DOut)).le.tol )then
               index_qout2D = index_qout2D + 1 ! The index must be updated before calling the subroutine!
-              if (pz > 1) then
+              ! span-averaged 2-D files: always for 2-D runs (nz = 1, e.g. Degrez),
+              ! otherwise only when the span is split (pz > 1)
+              if (pz > 1 .or. maxval(grids(1:Ngrid)%nz) == 1) then
                 call writeoutavg2D("qout",index_qout2D, 0, 0)
                 !call probe()
               end if

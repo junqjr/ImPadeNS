@@ -106,7 +106,7 @@ These were found while building the test cases in `cases/` (2026).
 | fixed | The implicit step used the periodic x filter (`xfilt`) on all grids. It now uses `xfilt_everywhere` when x is not periodic (timestep.f90). |
 | fixed | In 2-D (`n3 = 1`) the vorticity used by the LAD Ducros sensor was never computed: uninitialised memory (rhs.f90). |
 | fixed | Wall thermal condition now read at run time (`wallbc.inp`). |
-| fixed | Single-block runs and gfortran builds; CGNS output skipped when `ngrid ≠ 2`; LAD arrays initialised to zero. |
+| fixed | Single-block runs and gfortran builds; CGNS output for any number of grid blocks (x-periodic blocks get the closing column nx+1; 2-D runs also write span-averaged `2D/` files); LAD arrays initialised to zero. |
 | open | `rk3` filters \f$ \rho u^3 \f$ in z with `filter_coeff − 0.50` (all other variables use `− 0.05`). For `filter_coeff = 0.45` this is \f$ \alpha_f = -0.05 \f$, a much stronger filter on the spanwise momentum. Probably a typo; check before changing, as published results used it. |
 | open | The `Interface` round trip u-node → rho-node → u-node rewrites all momenta every step and acts as a mild filter (@ref ov_algorithm). |
 | open | Non-periodic implicit x (`xbc = 200/300` with `tscheme = 1`) needs \f$ p_x \ge 4 \f$ and an outflow sponge. |
