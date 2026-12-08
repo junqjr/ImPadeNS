@@ -22,7 +22,9 @@ Set-up for ImPadeNS (single block, implicit time integration):
     outflow sponge (--sponge-out, --asp) damps towards it.  The sponge is
     needed: the PNS outflow alone is unstable where the boundary layer is
     subsonic (the wall velocity at the last point reverses within ~100 steps)
-  * 2-D (nz = 1); x is split over px ranks (px >= 4)
+  * 2-D by default (nz = 1); x is split over px ranks (px >= 4). With --nz > 1
+    the case is extruded in z (periodic span --lz), split over pz ranks
+    (pz = 1 or >= 3); y is never split
   * LAD shock capturing on by default (--lad off to disable)
 
 Requires the solver fix that filters x with the non-periodic filter in the
@@ -221,11 +223,17 @@ def main():
     ap.add_argument("--px", type=int, default=4,
                     help="ranks in x (>= 4: the non-periodic implicit x-ADI reduced system "
                          "needs it, see README)")
+    ap.add_argument("--pz", type=int, default=1,
+                    help="ranks in z (needs --nz > 1; 1 or >= 3: the periodic implicit z "
+                         "solver does not support pz = 2)")
     ap.add_argument("--cfl", type=float, default=0.5,
-                    help="(u+c) CFL on the finest x spacing (0.5 tested; 1.0 diverged)")
+                    help="(u+c) CFL on the finest x (and z, in 3-D) spacing (0.5 tested; 1.0 diverged)")
     ap.add_argument("--time", type=float, default=6.0,
                     help="simulated time in units of x_sh / U_inf (steady state: ~5)")
     ap.add_argument("--nout", type=int, default=6, help="number of restart files written")
+    ap.add_argument("--steps", type=int, default=0,
+                    help="run exactly this many time steps at the --cfl time step (overrides "
+                         "--time; for benchmarks: weak/strong scaling)")
     ap.add_argument("--sponge", type=int, default=12, help="sponge points below the top boundary")
     ap.add_argument("--sponge-out", type=int, default=16,
                     help="sponge points before the outflow (0: none); damps towards the "
@@ -240,6 +248,13 @@ def main():
         raise SystemExit("nx must be divisible by px")
     if args.px < 4 or nx // args.px < 8:
         raise SystemExit("use px >= 4 with at least 8 points per rank")
+    if args.pz != 1:
+        if args.nz == 1:
+            raise SystemExit("pz > 1 needs a 3-D grid (--nz > 1)")
+        if args.pz == 2 or args.pz < 1:
+            raise SystemExit("use pz = 1 or pz >= 3 (pz = 2 breaks the periodic implicit z solver)")
+        if args.nz % args.pz or args.nz // args.pz < 8:
+            raise SystemExit("nz must be divisible by pz with at least 8 points per rank")
     os.makedirs(args.out, exist_ok=True)
     for d in ("2D", "output"):
         os.makedirs(os.path.join(args.out, d), exist_ok=True)
@@ -372,19 +387,27 @@ def main():
     with open(out("wallbc.inp"), "w") as f:
         f.write(args.wall + "\n")
 
-    dt = args.cfl * dxmin / (M + 1.0)
-    T_end = args.time / M                      # x_sh / U_inf in acoustic units
-    nsteps = int(np.ceil(T_end / dt))
-    dt = T_end / nsteps
+    # the CFL also covers the spanwise spacing in 3-D (z acoustic CFL ~1
+    # makes the extruded case diverge within a few implicit steps)
+    hmin = min(dxmin, args.lz / nz) if nz > 1 else dxmin
+    dt = args.cfl * hmin / (M + 1.0)
+    if args.steps > 0:                         # fixed step count (benchmarks)
+        nsteps = args.steps
+        T_end = nsteps * dt
+        args.time = T_end * M
+    else:
+        T_end = args.time / M                  # x_sh / U_inf in acoustic units
+        nsteps = int(np.ceil(T_end / dt))
+        dt = T_end / nsteps
     fr = max(1, nsteps // args.nout)
     L = lambda b: "T" if b else "F"
     with open(out("case.json"), "w") as f:              # read by degrez_postprocess.py
         json.dump(dict(mach=M, reynolds=args.reynolds, gamma=gamma, Pr=Pr, S=S,
                        sigma_deg=args.sigma, wall=args.wall, x_shock=1.0,
                        p2=float(p2 / pinf), p3=float(p3 / pinf), dt=dt, nsteps=nsteps,
-                       nx=nx, ny=ny, nz=nz, px=args.px), f, indent=1)
+                       nx=nx, ny=ny, nz=nz, px=args.px, pz=args.pz), f, indent=1)
     with open(out("parameters.inp"), "w") as f:
-        f.write(f"""{args.px} 1            px, pz
+        f.write(f"""{args.px} {args.pz}            px, pz
 -1             irst (<0: fresh start from steady_3D.dat)
 {T_end:.12g}    sim_time_input
 -1.0 {dt:.12g}    fact_CFL (<0: fixed dt), dt
@@ -412,7 +435,7 @@ F              useSlurm
         f.write(f"0 {int(args.sponge_out > 0)}\n0 {max(args.sponge_out, 1)}\n"
                 f"0 1\n0 {args.sponge}\n")
 
-    print(f"Degrez SBLI: {nx} x {ny} x {nz}, x in [{args.x0}, {args.x1}], ytop {args.ytop}, px={args.px}")
+    print(f"Degrez SBLI: {nx} x {ny} x {nz}, x in [{args.x0}, {args.x1}], ytop {args.ytop}, px={args.px}, pz={args.pz} ({args.px * args.pz} MPI ranks)")
     print(f"M={M} Re_xsh={args.reynolds:g} sigma={args.sigma} deg: p2/p1={p21:.4f}, "
           f"flow deflection {np.rad2deg(theta):.3f} deg, reflected shock {np.rad2deg(phi):.2f} deg "
           f"(p3/p1={p3/pinf:.4f}); {args.wall} wall, Tw/Tinf={Twall/Tinf:.4f}")

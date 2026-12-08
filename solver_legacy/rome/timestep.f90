@@ -651,6 +651,8 @@ subroutine imp_341(iter, ig, n1, n2, n3, dti, foundNaN)
     use bcs_mod
     use mpicomms_mod
     use models_mod, only: usebodyforce
+    use mpidefs_mod, only: px, pz
+    use griddefs_mod, only: grids
 
     implicit none
     integer           :: iter, ig, n1, n2, n3, irank, foundNaN
@@ -671,6 +673,22 @@ subroutine imp_341(iter, ig, n1, n2, n3, dti, foundNaN)
 
 
     !if (myrank==0) write(*,*) ' Implicit zone, igrid =',ig
+
+    ! The periodic pentadiagonal solver of the implicit z sweep (and of the x
+    ! sweep on x-periodic blocks) builds a reduced system of 4*p rows that must
+    ! hold the 11-point bandwidth: p = 2 ranks corrupts memory. Use 1 or >= 3.
+    if (pz == 2 .and. n3 > 1) then
+        if (myrank==0) print*,' ERROR: implicit blocks need pz = 1 or pz >= 3 (pz = 2 is not supported)'
+        call flush(6)
+        call MPI_Barrier(MPI_COMM_WORLD, ierr)
+        call MPI_Abort(MPI_COMM_WORLD, 1, ierr)
+    endif
+    if (px == 2 .and. grids(ig)%grid_pnflags(1) == 'p') then
+        if (myrank==0) print*,' ERROR: x-periodic implicit blocks need px >= 3 (px = 2 is not supported)'
+        call flush(6)
+        call MPI_Barrier(MPI_COMM_WORLD, ierr)
+        call MPI_Abort(MPI_COMM_WORLD, 1, ierr)
+    endif
 
     allocate(fluxvec(n1,n2,n3,5), q(n1,n2,n3,5), rhs_exp(n1,n2,n3,5), dq(n1,n2,n3,5), tmp1(n1,n2,n3))
     allocate(flux_sp(n1,n2,n3,5), qsp(n1,n2,n3,5))
