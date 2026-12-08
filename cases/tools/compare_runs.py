@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Compare two runs of the same Degrez case: timing and results.
+"""Compare two runs of the same case (legacy vs optimised solver): timing and results.
 
   python3 compare_runs.py degrez_case degrez_case_opt
+  python3 compare_runs.py naca0012_case naca0012_case_opt
 
 Timing: the solver log of each run (newest *.out of the folder, i.e. the SLURM
 output, or --logs A B). The time per step comes from the time-loop clock that
@@ -23,7 +24,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "naca0012"))
 from compare_restart import flow_fields  # noqa: E402
-from collect_scaling import parse_log    # noqa: E402
+from runlog import parse_log            # noqa: E402
 
 NAMES = ["rho", "rho.u", "rho.v", "rho.w", "E"]
 
