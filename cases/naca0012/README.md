@@ -51,19 +51,28 @@ The restart file `rstfile.000` is written at the last step (`frestart = nsteps`)
 
 ## Legacy vs optimised on a SLURM machine
 
-`make_comparison.py` writes two folders with the same overset case:
-- `naca0012_case/` runs `solver_legacy/rome/codigo`, job name `naca0012`.
-- `naca0012_case_opt/` runs `solver/rome/codigo`, job name `naca0012_opt`.
+`make_comparison.py` sets up both presets by default, each with the same overset grid run by the two solvers:
 
-Each folder gets its own `run.sbatch`. The script also writes `submit_both.sh`, which queues the optimised run after the legacy one. Outputs of an earlier run are moved to `previous_<date>/`, not deleted.
+| Folder | Solver | Job name |
+|---|---|---|
+| `naca0012_supersonic_case/` | `solver_legacy` | `naca0012_supersonic` |
+| `naca0012_supersonic_case_opt/` | `solver` | `naca0012_supersonic_opt` |
+| `naca0012_subsonic_case/` | `solver_legacy` | `naca0012_subsonic` |
+| `naca0012_subsonic_case_opt/` | `solver` | `naca0012_subsonic_opt` |
+
+Each folder gets its own `run.sbatch`. The script also writes `submit_all.sh`, which queues the four runs one after the other so that no two timings are taken side by side. Outputs of an earlier run are moved to `previous_<date>/`, not deleted.
 
 ```bash
-python3 make_comparison.py      # supersonic preset, 480x128x64 O + 360x128x32 H = 5.4 M points, 5x4 ranks, 200 steps
-./submit_both.sh
-python3 ../tools/compare_runs.py naca0012_case naca0012_case_opt
+python3 make_comparison.py      # 480x128x64 O + 360x128x32 H = 5.4 M points, 5x4 ranks, 200 steps, both presets
+./submit_all.sh
+python3 ../tools/compare_runs.py naca0012_supersonic_case naca0012_supersonic_case_opt
+python3 ../tools/compare_runs.py naca0012_subsonic_case naca0012_subsonic_case_opt
 ```
 
-Options: `--preset subsonic`, the grid sizes `--nxo --nxh --ny --nzo`, `--px --pz`, `--steps`, `--nout`, `--time` and `--no-exclusive`. The shared machinery is in `../tools/legacy_vs_opt.py`.
+- **Presets:** supersonic is Mach 2, γ = 1.31, 5° angle of attack, LAD-D2-0 shock capturing. Subsonic is Mach 0.4, γ = 1.4, 5° angle of attack, no LAD.
+- **One preset only:** use `--presets subsonic` (or `supersonic`).
+- **Other options:** the grid sizes `--nxo --nxh --ny --nzo`, `--px --pz`, `--steps`, `--nout`, `--time` and `--no-exclusive`.
+- **Shared code:** the machinery is in `../tools/legacy_vs_opt.py`.
 
 ## Constraints of the legacy solver
 
