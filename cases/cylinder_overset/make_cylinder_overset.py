@@ -117,4 +117,4 @@ if __name__ == "__main__":
     known, rest = pre.parse_known_args()
     EXTRA.update(ic=known.ic, seam=known.seam)
     ov.main(argv=rest, body=cylinder, presets=PRESETS, doc=__doc__,
-            defaults=dict(out="cylinder_overset", nsteps=2000, cflo=1.0, thermal_ic=True))
+            defaults=dict(out="cylinder_overset", nsteps=2000, cfl=0.5, cflo=0.5, thermal_ic=True))

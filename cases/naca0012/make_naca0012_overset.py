@@ -478,6 +478,13 @@ def main(argv=None, body=None, presets=None, doc=None, defaults=None):
     # ---------------- parameters ----------------
     hmin = min(np.abs(np.diff(MH[1]["Z"][:, 0])).min(), np.abs(np.diff(MH[1]["Z"][0, :])).min())
     smin = np.abs(np.diff(np.append(Zo[:, 0], Zo[0, 0]))).min()      # O-grid spacing along the wall
+    # In 3-D the spanwise spacing also limits the step: the explicit H-grid adds the
+    # z acoustic CFL to the in-plane ones (dz < dx made a 3-D cylinder diverge in
+    # 3-4 steps), and the implicit O-grid diverged with a z CFL near 1 (Degrez).
+    if nzh > 1:
+        hmin = min(hmin, dzh)
+    if nzo > 1:
+        smin = min(smin, dzo)
     dt = args.dt if args.dt > 0 else min(args.cfl * hmin, args.cflo * smin) / (1.0 + Ma)
     T_end = args.nsteps * dt
     L = lambda b: "T" if b else "F"
