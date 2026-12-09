@@ -16,6 +16,7 @@ It is a test and benchmark case, not a validated simulation. The flow starts imp
 | `make_naca0012_overset.py` | Same inputs for the two-block overset case, including `interp.dat` (donor cells and interpolation coordinates) and the hole/fringe labels; also draws `overset_grid.png`. Its `main()` takes a body hook, which `../cylinder_overset` uses. |
 | `make_naca0012_case.py` | Writes every input the solver reads: `stagrid.dat`, `flags.dat`, `interp.dat`, `metrics.dat`, `steady_3D.dat`, `parameters.inp`, `spongedefs.inp`. |
 | `compare_restart.py` | Compares two `rstfile.xxx` files: bitwise, then the maximum difference per variable. |
+| `make_comparison.py` | Sets up the 3-D overset case for the legacy and the optimised solver, with `run.sbatch` files and `submit_both.sh` (see *Legacy vs optimised on a SLURM machine*). |
 | `run_compare.sh` | Generates the case (single block by default, two blocks with `GEN=overset`), runs both executables, compares the restart files and prints the speedup. |
 
 ## Grid and metrics
@@ -47,6 +48,22 @@ MPIRUN=ccc_mprun ./run_compare.sh --nx 512 --ny 128 --nz 64 --px 16 --pz 4 --nst
 ```
 
 The restart file `rstfile.000` is written at the last step (`frestart = nsteps`). It holds the full conserved field. The two runs should be bitwise identical. On different compilers or flags, expect at most round-off differences.
+
+## Legacy vs optimised on a SLURM machine
+
+`make_comparison.py` writes two folders with the same overset case:
+- `naca0012_case/` runs `solver_legacy/rome/codigo`, job name `naca0012`.
+- `naca0012_case_opt/` runs `solver/rome/codigo`, job name `naca0012_opt`.
+
+Each folder gets its own `run.sbatch`. The script also writes `submit_both.sh`, which queues the optimised run after the legacy one. Outputs of an earlier run are moved to `previous_<date>/`, not deleted.
+
+```bash
+python3 make_comparison.py      # supersonic preset, 480x128x64 O + 360x128x32 H = 5.4 M points, 5x4 ranks, 200 steps
+./submit_both.sh
+python3 ../tools/compare_runs.py naca0012_case naca0012_case_opt
+```
+
+Options: `--preset subsonic`, the grid sizes `--nxo --nxh --ny --nzo`, `--px --pz`, `--steps`, `--nout`, `--time` and `--no-exclusive`. The shared machinery is in `../tools/legacy_vs_opt.py`.
 
 ## Constraints of the legacy solver
 

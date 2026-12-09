@@ -20,6 +20,7 @@ Only the generator is in the repository. Grid generation, hole cutting, donor se
 | File | Purpose |
 |---|---|
 | `make_cylinder_overset.py` | Writes the two-block case. Presets: `mach3` (default) and `mach2`. Extra options: `--ic potential\|uniform` (start-up field) and `--seam` (angle of the O-grid periodic seam). All options of the NACA overset generator are also available. |
+| `make_comparison.py` | Sets up the 3-D case for the legacy and the optimised solver (short run, before the start-up divergence), with `run.sbatch` files and `submit_both.sh`. |
 | `cylinder_postprocess.py` | Measures the stand-off on the stagnation line in each grid separately (O-grid line, and H-grid line y = 0) and compares it with Billig. It also compares the stagnation pressure with the Rayleigh pitot value, and draws the Mach number of both grids with Billig's shock shape (`cylinder_shock.png`, `standoff.txt`). |
 
 ## Usage
@@ -30,6 +31,16 @@ python3 make_cylinder_overset.py -o cyl --nxo 192 --ny 80 --nzo 10 --nxh 200   #
 cd cyl && mpirun -np 4 /path/to/codigo
 python3 ../cylinder_postprocess.py .
 ```
+
+## Legacy vs optimised
+
+```bash
+python3 make_comparison.py      # mach3, 480x128x64 O + 360x128x32 H = 5.4 M points, 5x4 ranks, 20 steps
+./submit_both.sh                # cylinder_case/ (job "cylinder") then cylinder_case_opt/ ("cylinder_opt")
+python3 ../tools/compare_runs.py cylinder_case cylinder_case_opt
+```
+
+The start-up diverges after a few tens of steps (see below), so the comparison runs only 20 steps. That is enough to measure the cost per step and to check that both builds give the same restart files, but it says nothing about the physics. See `../naca0012/README.md` for the options.
 
 ## Status: start-up diverges (legacy and optimized alike)
 

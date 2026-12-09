@@ -14,3 +14,4 @@ run/
 *.log
 # Third-party libraries built locally (CGNS, HDF5)
 libs/
+__pycache__/
