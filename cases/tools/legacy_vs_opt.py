@@ -6,7 +6,8 @@ For a case named NAME it writes, inside the output folder,
   NAME_case_opt/  codigo -> solver/rome/codigo,        job name NAME_opt
 each with the case files (written by the case generator) and run.sbatch, plus
 submit_both.sh, which queues the optimised job after the legacy one so that
-the two timings are never taken side by side. Outputs of an earlier run are
+the two timings are never taken side by side (write_submit chains several
+cases in one script). Outputs of an earlier run are
 moved to <folder>/previous_<date>/, not deleted.
 """
 import datetime
@@ -50,16 +51,35 @@ echo "Done"
 date
 """
 
-SUBMIT = """#!/bin/bash
-# Queue the legacy run, then the optimised run after it (afterany: even if the
-# first one fails), so that the two timings are not taken side by side.
+SUBMIT_HEAD = """#!/bin/bash
+# Queue the runs one after the other (afterany: even if one fails): for each
+# case the legacy run, then the optimised run, so that no two timings are taken
+# side by side.
 set -e
 cd "$(dirname "$0")"
-j1=$(cd {name}_case && sbatch --parsable run.sbatch)
-j2=$(cd {name}_case_opt && sbatch --parsable --dependency=afterany:$j1 run.sbatch)
-echo "legacy job $j1, optimised job $j2 (starts after $j1)"
-echo "when both are done:  python3 {cmp} {name}_case {name}_case_opt"
+prev=""
+submit() {  # submit <folder>: queue run.sbatch of <folder> after the previous job
+    local dep=""
+    [ -n "$prev" ] && dep="--dependency=afterany:$prev"
+    prev=$(cd "$1" && sbatch --parsable $dep run.sbatch)
+    echo "$1: job $prev"
+}
 """
+
+
+def write_submit(out, names, fname="submit_both.sh"):
+    """Script queuing NAME_case then NAME_case_opt for every name, in a chain."""
+    cmp = os.path.relpath(os.path.join(TOOLS, "compare_runs.py"), out)
+    path = os.path.join(out, fname)
+    with open(path, "w") as f:
+        f.write(SUBMIT_HEAD)
+        for n in names:
+            f.write(f"submit {n}_case\nsubmit {n}_case_opt\n")
+        f.write('echo "when they are done:"\n')
+        for n in names:
+            f.write(f'echo "  python3 {cmp} {n}_case {n}_case_opt"\n')
+    os.chmod(path, 0o755)
+    return path
 
 OLD = ["rstfile.*", "*.cgns", "*.out", "lis_file.txt", "log.txt", "output", "2D", "fort.*"]
 
@@ -91,7 +111,7 @@ def add_common_args(ap, time="04:00:00"):
 
 
 def setup(name, title, gen_cmd, ntasks, npoints, out, time, exclusive, summary,
-          restart_every=None):
+          restart_every=None, submit=True):
     """gen_cmd(folder) -> list: the generator command writing the case into folder."""
     for suffix, job, tree, what in (("_case", name, "solver_legacy", "legacy solver"),
                                     ("_case_opt", name + "_opt", "solver", "optimised solver")):
@@ -118,12 +138,9 @@ def setup(name, title, gen_cmd, ntasks, npoints, out, time, exclusive, summary,
                                   summary=summary,
                                   exclusive="#SBATCH --exclusive" if exclusive else ""))
     last = r.stdout.strip().splitlines()
-    sub = os.path.join(out, "submit_both.sh")
-    with open(sub, "w") as f:
-        f.write(SUBMIT.format(name=name,
-                              cmp=os.path.relpath(os.path.join(TOOLS, "compare_runs.py"), out)))
-    os.chmod(sub, 0o755)
-    print("\n" + "\n".join(l for l in last if "written" not in l))
+    print("\n".join(l for l in last if "written" not in l))
     print(f"{summary}; ~{BYTES_PER_POINT * npoints / 1e9:.0f} GB in total, "
-          f"{npoints // ntasks} points per rank")
-    print(f"submit both runs with: {os.path.relpath(sub)}")
+          f"{npoints // ntasks} points per rank\n")
+    if submit:
+        sub = write_submit(out, [name])
+        print(f"submit both runs with: {os.path.relpath(sub)}")

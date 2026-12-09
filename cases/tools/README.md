@@ -2,7 +2,7 @@
 
 | File | Purpose |
 |---|---|
-| `legacy_vs_opt.py` | Used by each case's `make_comparison.py`. It writes `<case>_case/` (legacy solver, job `<case>`) and `<case>_case_opt/` (optimised solver, job `<case>_opt`), each with a `run.sbatch`, plus `submit_both.sh`, which chains the two jobs. |
+| `legacy_vs_opt.py` | Used by each case's `make_comparison.py`. It writes `<case>_case/` (legacy solver, job `<case>`) and `<case>_case_opt/` (optimised solver, job `<case>_opt`), each with a `run.sbatch`, plus `submit_both.sh`, which chains the two jobs. `write_submit` chains several cases in one script, as `naca0012/make_comparison.py` does with `submit_all.sh`. |
 | `compare_runs.py` | Compares two runs: time per step, total wall time, speed-up, and the differences between their common restart files. |
 | `cgns_slices.py` | Draws 2-D cuts of the CGNS output as PNG images, and optionally MP4 movies: Mach number, p, T, ρ, u, numerical schlieren or \|∇ρ\|. It cuts every block of an overset case and masks the hole. It needs only h5py and matplotlib, no ParaView. |
 | `runlog.py` | Reads the time per step from a solver log. Also used by `degrez_sbli/collect_scaling.py`. |
