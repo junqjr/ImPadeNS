@@ -4,6 +4,9 @@
   python3 compare_runs.py degrez_case degrez_case_opt
   python3 compare_runs.py naca0012_case naca0012_case_opt
 
+Run it from the case folder, or from anywhere: a folder name that does not
+exist in the current folder is looked up in the case folders (cases/*/NAME).
+
 Timing: the solver log of each run (newest *.out of the folder, i.e. the SLURM
 output, or --logs A B). The time per step comes from the time-loop clock that
 rank 0 prints at each step ("Total sim. time"), without the first --skip steps
@@ -29,6 +32,21 @@ from runlog import parse_log            # noqa: E402
 NAMES = ["rho", "rho.u", "rho.v", "rho.w", "E"]
 
 
+def find_run(d):
+    """A run folder: as given (relative to the current folder), else looked up
+    in the case folders, so that `compare_runs.py degrez_case degrez_case_opt`
+    also works from cases/tools/."""
+    if os.path.isdir(d):
+        return d
+    hits = sorted(glob.glob(os.path.join(HERE, "..", "*", d)))
+    hits = [h for h in hits if os.path.isdir(h)]
+    if len(hits) == 1:
+        return os.path.relpath(hits[0])
+    if hits:
+        sys.exit(f"folder {d} found in several cases: " + ", ".join(map(os.path.relpath, hits)))
+    sys.exit(f"folder {d} not found (here: {os.getcwd()}, nor in any case folder of {os.path.abspath(os.path.join(HERE, '..'))})")
+
+
 def newest_log(d):
     logs = sorted(glob.glob(os.path.join(d, "*.out")), key=os.path.getmtime)
     if not logs:
@@ -44,16 +62,18 @@ def main():
     ap.add_argument("--logs", nargs=2, metavar=("REF_LOG", "NEW_LOG"))
     ap.add_argument("--skip", type=int, default=3)
     a = ap.parse_args()
+    a.ref, a.new = find_run(a.ref), find_run(a.new)
 
     logs = a.logs or [newest_log(a.ref), newest_log(a.new)]
     t = []
     print("Timing")
+    w = max(len(a.ref), len(a.new))
     for d, lg in zip([a.ref, a.new], logs):
         ps, n, wall = parse_log(lg, a.skip)
         t.append((ps, wall))
         ps_s = f"{ps:.4f} s/step" if ps else "n/a"
         wall_s = f"{wall:.1f} s" if wall else "n/a (run not finished?)"
-        print(f"  {d:20s} {ps_s:>16s}  ({max(n - 1 - a.skip, 0)} steps timed), "
+        print(f"  {d:{w}s} {ps_s:>16s}  ({max(n - 1 - a.skip, 0)} steps timed), "
               f"total wall {wall_s}   [{os.path.basename(lg)}]")
     if t[0][0] and t[1][0]:
         print(f"  speed-up per step: {t[0][0] / t[1][0]:.2f}x")
