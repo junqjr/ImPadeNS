@@ -40,6 +40,8 @@ python3 make_comparison.py      # mach3, 480x128x64 O + 360x128x32 H = 5.4 M poi
 python3 ../tools/compare_runs.py cylinder_case cylinder_case_opt
 ```
 
+**Time step in 3-D.** The time step uses CFL 0.5 on both grids (`--cfl` and `--cflo`), and in 3-D the spanwise spacing now counts too. Before this, a 3-D case with a fine span (dz smaller than the in-plane spacing) diverged after 3–4 steps. With the change, a 160×64×40 + 120×64×20 test that used to diverge at step 4 ran 40 steps without NaN. The step can be much smaller than in 2-D: about 2e-4 instead of 1.6e-3 for the default comparison grid.
+
 The start-up diverges after a few tens of steps (see below), so the comparison runs only 20 steps. That is enough to measure the cost per step and to check that both builds give the same restart files, but it says nothing about the physics. See `../naca0012/README.md` for the options.
 
 ## Status: start-up diverges (legacy and optimized alike)
