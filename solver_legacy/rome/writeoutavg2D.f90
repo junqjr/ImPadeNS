@@ -372,6 +372,12 @@ subroutine writeoutavg2D(fname, index, filetype, datatype)
               call yint(n1, n2, 1, grids(igrid)%yr(1:n1,1:n2), y_tmp, 'L', 'G', igrid)
               call xint(n1, n2, 1, y_tmp, y_tau, 'L', 'G', igrid, MPI_X_COMM)
 
+              ! y-periodic blocks: see writeout_CGNS_full.f90 (y is not periodic in j)
+              if (grids(igrid)%grid_pnflags(2) == 'p') then
+                  call yint(n1, n2, 1, grids(igrid)%xu(1:n1,1:n2), x_tau, 'L', 'G', igrid)
+                  call xint(n1, n2, 1, grids(igrid)%yv(1:n1,1:n2), y_tau, 'L', 'G', igrid, MPI_X_COMM)
+              endif
+
 
               ! Collect the ordinates
               if (myrank==0) then

@@ -4,6 +4,25 @@
 |---|---|
 | `legacy_vs_opt.py` | Used by each case's `make_comparison.py`. It writes `<case>_case/` (legacy solver, job `<case>`) and `<case>_case_opt/` (optimised solver, job `<case>_opt`), each with a `run.sbatch`, plus `submit_both.sh`, which chains the two jobs. |
 | `compare_runs.py` | Compares two runs: time per step, total wall time, speed-up, and the differences between their common restart files. |
+| `cgns_slices.py` | Draws 2-D cuts of the CGNS output as PNG images, and optionally MP4 movies: Mach number, p, T, ρ, u, numerical schlieren or \|∇ρ\|. It cuts every block of an overset case and masks the hole. It needs only h5py and matplotlib, no ParaView. |
 | `runlog.py` | Reads the time per step from a solver log. Also used by `degrez_sbli/collect_scaling.py`. |
 
 The `run.sbatch` template loads the calc-08 modules (`intel-all/2025.2`, `hdf5/gcc/13.2.0/1.12.1`); edit `legacy_vs_opt.py` for another machine.
+
+## Cut planes and movies (`cgns_slices.py`)
+
+```bash
+python3 cgns_slices.py naca0012_case_opt --var mach schlieren p T      # every qout file, mid-span plane
+python3 cgns_slices.py degrez_case_opt/qout000002.cgns --var schlieren --window 0.3,1.9,0,0.4
+python3 cgns_slices.py cylinder_case_opt --var mach --movie --clim mach=0,3.5
+python3 cgns_slices.py degrez_case_opt --2d --var p                    # span-averaged 2D/ files
+python3 cgns_slices.py naca0012_case_opt --cut j=1 --var p             # wall map (arc length x span)
+```
+
+- **Cuts:** `z` (mid-span, the default), `z=VALUE`, `k=N`, `j=N` or `i=N`, where `N` is an index or `mid`.
+- **Variables:** Mach number, p/p∞, T/T∞, ρ/ρ∞ and u/U∞ come from the solver scaling (ρ∞ = 1, c∞ = 1, p∞ = 1/γ). γ is read from `parameters.inp`.
+- **Schlieren:** `schlieren` is exp(−K|∇ρ|/G), where G is the 99th percentile of |∇ρ| over all frames. The wall layers saturate, and shocks show as dark lines. Tune it with `--schlieren-k` and `--schlieren-ref`.
+- **Colour scales:** within one call, each variable uses the same colour range in every file, so movie frames can be compared. Set a range by hand with `--clim mach=0,3`.
+- **Overset hole:** the hole points come from `flags.dat` in the run folder, because the CGNS `Iblank` field does not mark them.
+- **Output:** images go to `<run folder>/png/` (change it with `--outdir`). `--movie` also needs `ffmpeg`.
+- **File format:** the files must be HDF5 CGNS, which is the CGNS default. Convert ADF files with `adf2hdf`.

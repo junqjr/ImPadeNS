@@ -800,6 +800,18 @@ subroutine writeout(fname, index, filetype, datatype)
                 call yint(n1, n2, 1, grids(igrid)%yr(1:n1,1:n2), y_tmp, 'L', 'G', igrid)
                 call xint(n1, n2, 1, y_tmp, y_tau, 'L', 'G', igrid, MPI_X_COMM)
 
+                ! Blocks periodic in y (the overset background H-grid): y is not a
+                ! periodic function of j (it grows by the pitch over one period), so
+                ! the periodic interpolation of y in j corrupts the rows next to the
+                ! periodic boundary. Reach the tau^12 node from the staggered nodes
+                ! instead, interpolating each coordinate only along the direction in
+                ! which it is smooth: x from the u-nodes in j (x is periodic in j),
+                ! y from the v-nodes in i.
+                if (grids(igrid)%grid_pnflags(2) == 'p') then
+                    call yint(n1, n2, 1, grids(igrid)%xu(1:n1,1:n2), x_tau, 'L', 'G', igrid)
+                    call xint(n1, n2, 1, grids(igrid)%yv(1:n1,1:n2), y_tau, 'L', 'G', igrid, MPI_X_COMM)
+                endif
+
 
                 ! Collect the ordinates
                 if (myrank==0) then
