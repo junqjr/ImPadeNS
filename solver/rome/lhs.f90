@@ -871,7 +871,7 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
 ! nb lines of one k-plane (yADIsweep_lines), keeping the assembled matrix of
 ! a chunk in cache instead of building and streaming the matrix of the whole
 ! block (125 numbers per point). Results are bitwise identical for any nb.
-! nb: environment variable IMPADENS_YCHUNK (lines per chunk, default 16;
+! nb: environment variable IMPADENS_YCHUNK (lines per chunk, default 32;
 ! nb >= n1 gives one chunk per k-plane).
 ! ---------------------------------------------------------------------------
     implicit none
@@ -895,7 +895,7 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     character(len=32)           :: val
 
     if (nb == 0) then
-        nb = 16
+        nb = 32
         call get_environment_variable('IMPADENS_YCHUNK', val, ln, st)
         if (st == 0 .and. ln > 0) then
             read(val, *, iostat=st) i0
