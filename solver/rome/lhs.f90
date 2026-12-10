@@ -865,6 +865,79 @@ end subroutine zADIsweep
 !! @see time_ysweep
 subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_11, g_22, g_33, Jac, &
                      c111, c112, c122, c211, c212, c222, visc1, visc2, visc1_b, visc2_b, ibc, bcrhs, beta, dy)
+! ---------------------------------------------------------------------------
+! Implicit y-sweep: block-pentadiagonal (5x5 blocks) solve along every grid
+! line (i,k). The lines are independent, so they are processed in chunks of
+! nb lines of one k-plane (yADIsweep_lines), keeping the assembled matrix of
+! a chunk in cache instead of building and streaming the matrix of the whole
+! block (125 numbers per point). Results are bitwise identical for any nb.
+! nb: environment variable IMPADENS_YCHUNK (lines per chunk, default 16;
+! nb >= n1 gives one chunk per k-plane).
+! ---------------------------------------------------------------------------
+    implicit none
+    integer                     :: n1, n2, n3
+    integer, dimension(2)       :: ibc
+    real, dimension(n1,n2,n3,5) :: rhs
+    real, dimension(n1,n2,n3)   :: rho, T, c, qsq
+    real, dimension(n1,n2,n3,3) :: vcov, vcont
+    real, dimension(n1,n2)      :: g11, g22, g_11, g_22, Jac
+    real                        :: g_33
+    real, dimension(n1,n2)      :: c111, c112, c122, c211, c212, c222
+    real, dimension(n1,n2,n3)   :: visc1, visc2
+    real, dimension(n1,n2,n3)   :: visc1_b, visc2_b
+    real, dimension(n1,n3,5,2)  :: bcrhs
+    real                        :: beta, dy
+
+    ! chunk work arrays, kept between calls (reallocated if n2 or nb change)
+    real, allocatable, save     :: pmat(:), bvec(:), pmult(:), pfact(:), Jac_y(:), R(:), Jac_x(:)
+    integer, save               :: nb = 0, nalloc = -1
+    integer                     :: i0, i1, k, ln, st, nbuf
+    character(len=32)           :: val
+
+    if (nb == 0) then
+        nb = 16
+        call get_environment_variable('IMPADENS_YCHUNK', val, ln, st)
+        if (st == 0 .and. ln > 0) then
+            read(val, *, iostat=st) i0
+            if (st == 0 .and. i0 > 0) nb = i0
+        endif
+    endif
+    nbuf = min(nb, n1)
+    if (nalloc /= nbuf*n2) then
+        if (allocated(pmat)) deallocate(pmat, bvec, pmult, pfact, Jac_y, R, Jac_x)
+        allocate(pmat(nbuf*n2*125), bvec(nbuf*n2*5), pmult(nbuf), pfact(nbuf))
+        allocate(Jac_y(nbuf*n2*25), R(nbuf*n2*25), Jac_x(nbuf*n2*5))
+        nalloc = nbuf*n2
+    endif
+
+    do k = 1, n3
+        do i0 = 1, n1, nbuf
+            i1 = min(n1, i0 + nbuf - 1)
+            call yADIsweep_lines(i0, i1, k, n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, &
+                                 g_11, g_22, g_33, Jac, c111, c112, c122, c211, c212, c222, visc1, visc2, &
+                                 visc1_b, visc2_b, ibc, bcrhs, beta, dy, pmat, bvec, pmult, pfact, &
+                                 Jac_y, R, Jac_x)
+        enddo
+    enddo
+
+return
+end subroutine yADIsweep
+
+
+
+subroutine yADIsweep_lines(i0, i1, kc, n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_11, g_22, &
+                     g_33, Jac, c111, c112, c122, c211, c212, c222, visc1, visc2, visc1_b, visc2_b, ibc, bcrhs, &
+                     beta, dy, pmat, bvec, pmult, pfact, Jac_y, R, Jac_x)
+! ---------------------------------------------------------------------------
+! The y-sweep of yADIsweep restricted to the grid lines i = i0..i1 of the
+! k-plane kc. The statements are those of the original routine: the work
+! arrays are declared with the bounds (i0:i1, kc:kc, ...) so that every
+! index expression is unchanged, and only the loop ranges over i and k
+! differ. Each grid line is computed with exactly the same operations, so
+! the result is bitwise identical to the whole-block version, while the
+! work arrays of a chunk (~1.5 KB per point) stay in cache between the
+! assembly and the block-pentadiagonal solve.
+! ---------------------------------------------------------------------------
     use refsandpar_mod
     use constants_mod
     use intcoeffs_mod
@@ -873,6 +946,7 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     use runmode_mod
     implicit none 
 
+    integer                     :: i0, i1, kc
     integer                     :: n1, n2, n3
     integer, dimension(2)       :: ibc
     real, dimension(n1,n2,n3,5) :: rhs
@@ -885,18 +959,14 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     real, dimension(n1,n2,n3)   :: visc1_b, visc2_b
     real, dimension(n1,n3,5,2)  :: bcrhs
 
-    ! Work arrays kept between calls (about 185 numbers per grid point): they
-    ! were allocated, zeroed and freed on every call (3 times per time step),
-    ! and that memset alone was ~10% of the run time on calc-08. They are
-    ! reallocated only when the block size changes. Because they are saved,
-    ! this routine must not be called concurrently (e.g. from OpenMP threads).
-    ! Memory: they now stay allocated for the whole run (~1.5 KB per point).
-    real, allocatable, save     :: pmat(:,:,:,:,:,:), bvec(:,:,:,:)
-    real, allocatable, save     :: pmult(:), pfact(:)
-    real, allocatable, save     :: Jac_y(:,:,:,:,:), R(:,:,:,:,:)
+    ! Work arrays of the chunk (provided by yADIsweep)
+    real, dimension(i0:i1,kc:kc,n2,5,5,5) :: pmat
+    real, dimension(i0:i1,kc:kc,n2,5)     :: bvec
+    real, dimension(i0:i1)                :: pmult, pfact
+    real, dimension(i0:i1,kc:kc,n2,5,5)   :: Jac_y, R
 
     ! Need x-Jacobian for the source terms
-    real, allocatable, save     :: Jac_x(:,:,:,:)
+    real, dimension(i0:i1,kc:kc,n2,5)     :: Jac_x
 
     real                        :: lhsalfa, lhsp, lhsq
     real                        :: beta, dy, fac, fac1
@@ -905,26 +975,14 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     integer                     :: i, j, k, l, m, info
 
 
-    if (allocated(bvec)) then
-        if (any(shape(bvec) /= [n1,n3,n2,5])) then
-            deallocate(pmat, bvec, Jac_y, R, Jac_x, pmult, pfact)
-        endif
-    endif
-    if (.not. allocated(bvec)) then
-        allocate(pmat(n1,n3,n2,5,5,5))
-        allocate(bvec(n1,n3,n2,5))
-        allocate(Jac_y(n1,n3,n2,5,5), R(n1,n3,n2,5,5))
-        allocate(Jac_x(n1,n3,n2,5))
-        allocate(pmult(n1*n3), pfact(n1*n3))
-    endif
 
     Jac_y = zero
 
     ! Calculate and store the inviscid Jacobian
 
-    do k=1,n3
+    do k=kc,kc
     do j=1,n2
-    do i=1,n1
+    do i=i0,i1
         Jac_y(i,k,j,1,3) = one
 
         Jac_y(i,k,j,2,1) = -vcont(i,j,k,1)*vcont(i,j,k,2)
@@ -961,9 +1019,9 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     ! Calculate the matrix R (see notes) and store in R 
     R = 0.d0
 
-    do k=1,n3
+    do k=kc,kc
     do j=1,n2
-    do i=1,n1
+    do i=i0,i1
         R(i,k,j,2,1) = - vcont(i,j,k,1)/rho(i,j,k)
         R(i,k,j,2,2) =   1.d0/rho(i,j,k)
 
@@ -987,9 +1045,9 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     ! Add Ry - P to the inviscid Jacobian
     do m=1,5
     do l=1,5
-    do k=1,n3
+    do k=kc,kc
     do j=1,n2
-    do i=1,n1
+    do i=i0,i1
        Jac_y(i,k,j,l,m) = Jac_y(i,k,j,l,m) + visc1(i,j,k)*R(i,k,j,l,m)
     enddo
     enddo
@@ -1000,9 +1058,9 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     ! Multiply R by the coefficient mu/R.g^22 that appears in front
     do m=1,5
     do l=1,5
-    do k=1,n3
+    do k=kc,kc
     do j=1,n2
-    do i=1,n1
+    do i=i0,i1
         R(i,k,j,l,m) = visc2(i,j,k)*R(i,k,j,l,m)
     enddo
     enddo
@@ -1012,9 +1070,9 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
 
 
     ! Add the artificial bulk viscosity (for discontinuity capturing) contribution to (Ry-P) and R
-    do k=1,n3
+    do k=kc,kc
     do j=1,n2
-    do i=1,n1
+    do i=i0,i1
        Jac_y(i,k,j,3,1) = Jac_y(i,k,j,3,1) - visc1_b(i,j,k)*vcont(i,j,k,2)/rho(i,j,k)
        Jac_y(i,k,j,3,3) = Jac_y(i,k,j,3,3) + visc1_b(i,j,k)/rho(i,j,k)
 
@@ -1047,9 +1105,9 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
 
     ! Add the Jacobian terms introduced by the Source terms in
     ! the governing equations.
-    do k=1,n3
+    do k=kc,kc
     do j=1,n2
-    do i=1,n1
+    do i=i0,i1
         do l=1,5
         pmat(i,k,j,2,l,3) = pmat(i,k,j,2,l,3) + beta*c111(i,j)*Jac_x(i,k,j,l)
         pmat(i,k,j,2,l,3) = pmat(i,k,j,2,l,3) + 2.0*beta*c112(i,j)*Jac_y(i,k,j,2,l)
@@ -1083,8 +1141,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
         scoef4 =  beta*4.0d0/12.d0/dy**2
         scoef5 = -beta*1.0d0/12.d0/dy**2
 
-        do k=1,n3
-        do i=1,n1
+        do k=kc,kc
+        do i=i0,i1
             ! Assign the Diagonal first
             pmat(i,k,1,l,m,3) = pmat(i,k,1,l,m,3) + coef1*Jac_y(i,k,1,l,m)  - scoef1*R(i,k,1,l,m)
             ! Assign the SuperDiagonal
@@ -1116,8 +1174,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
         scoef4 = -beta*56.d0/12.d0/dy**2
         scoef5 =  beta*11.d0/12.d0/dy**2
 
-        do k=1,n3
-        do i=1,n1
+        do k=kc,kc
+        do i=i0,i1
             ! Assign the SubDiagonal
             pmat(i,k,2,l,m,2) = coef1*Jac_y(i,k,1,l,m)  - scoef1*R(i,k,1,l,m)
             ! Assign the Diagonal first
@@ -1145,8 +1203,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
         scoef3 = beta*4.d0/dy**2
         scoef4 = -beta*1.d0/dy**2
 
-        do k=1,n3
-        do i=1,n1
+        do k=kc,kc
+        do i=i0,i1
             ! Assign the Diagonal first
             pmat(i,k,n2,l,m,3) = pmat(i,k,n2,l,m,3) + coef1*Jac_y(i,k,n2,l,m)  - scoef1*R(i,k,n2,l,m)
             ! Assign the SubDiagonal
@@ -1175,8 +1233,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
         scoef4 = -beta*56.d0/12.d0/dy**2
         scoef5 =  beta*11.d0/12.d0/dy**2
 
-        do k=1,n3
-        do i=1,n1
+        do k=kc,kc
+        do i=i0,i1
             ! Assign the Sub-Sub-SubDiagonal
             pmat(i,k,n2-1,l,m,5) = coef5*Jac_y(i,k,n2-4,l,m)  - scoef5*R(i,k,n2-4,l,m)
             ! Assign the Sub-SubDiagonal
@@ -1210,37 +1268,37 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
             endif
 
             ! Assign the Sub-SubDiagonal first
-            do k=1,n3
-            do i=1,n1
+            do k=kc,kc
+            do i=i0,i1
                 pmat(i,k,j,l,m,1) = -coef2*Jac_y(i,k,j-2,l,m)  - scoef2*R(i,k,j-2,l,m)
             enddo
             enddo
 
             ! Assign the SubDiagonal
-            do k=1,n3
-            do i=1,n1
+            do k=kc,kc
+            do i=i0,i1
                 pmat(i,k,j,l,m,2) = fac - coef1*Jac_y(i,k,j-1,l,m)  - scoef1*R(i,k,j-1,l,m)
             enddo
             enddo
 
             ! Assign the Diagonal
-            do k=1,n3
-            do i=1,n1
+            do k=kc,kc
+            do i=i0,i1
                 pmat(i,k,j,l,m,3) = pmat(i,k,j,l,m,3)  - scoef3*R(i,k,j,l,m)
             enddo
             enddo
 
 
             ! Assign the SuperDiagonal
-            do k=1,n3
-            do i=1,n1
+            do k=kc,kc
+            do i=i0,i1
                 pmat(i,k,j,l,m,4) = fac + coef1*Jac_y(i,k,j+1,l,m) - scoef1*R(i,k,j+1,l,m)
             enddo
             enddo
 
             ! Assign the Super-SuperDiagonal
-            do k=1,n3
-            do i=1,n1
+            do k=kc,kc
+            do i=i0,i1
                 pmat(i,k,j,l,m,5) = coef2*Jac_y(i,k,j+2,l,m) - scoef2*R(i,k,j+2,l,m)
             enddo
             enddo
@@ -1256,8 +1314,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
         ! ---------------------------------------------------------------------
         ! The 1st and last grid points 
         ! ---------------------------------------------------------------------
-        do k=1,n3
-        do i=1,n1
+        do k=kc,kc
+        do i=i0,i1
             bvec(i,k,1,l)    = rhs(i,1,k,l)
             bvec(i,k,n2,l)   = rhs(i,n2,k,l)
         enddo
@@ -1267,8 +1325,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
         ! The 2^nd and (n2-1)^th grid points 
         ! ---------------------------------------------------------------------
         lhsalfa = 0.0d0
-        do k=1,n3
-        do i=1,n1
+        do k=kc,kc
+        do i=i0,i1
             bvec(i,k,2,l)    = lhsalfa*rhs(i,1,k,l)    + rhs(i,2,k,l)    + lhsalfa*rhs(i,3,k,l)
             bvec(i,k,n2-1,l) = lhsalfa*rhs(i,n2-2,k,l) + rhs(i,n2-1,k,l) + lhsalfa*rhs(i,n2,k,l)
         enddo
@@ -1279,8 +1337,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
         ! ---------------------------------------------------------------------
         lhsalfa = 1.d0/3.d0
         do j=3,n2-2
-            do k=1,n3
-            do i=1,n1
+            do k=kc,kc
+            do i=i0,i1
                 bvec(i,k,j,l) = lhsalfa*rhs(i,j-1,k,l) + rhs(i,j,k,l) + lhsalfa*rhs(i,j+1,k,l)
             enddo
             enddo
@@ -1298,8 +1356,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
           do l=2,4
               pmat(:,:,1,l,:,:) = zero
 
-              do k=1,n3
-              do i=1,n1
+              do k=kc,kc
+              do i=i0,i1
                   ! In this case rho.u = rho.v = rho.w = 0 on the wall
                   pmat(i,k,1,l,l,3) = azeroL 
                   pmat(i,k,1,l,l,4) = bzeroL 
@@ -1316,8 +1374,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
           l=3
           pmat(:,:,1,l,:,:) = zero
 
-          do k=1,n3
-          do i=1,n1
+          do k=kc,kc
+          do i=i0,i1
               ! In this case only rho.v = 0 on the wall
               pmat(i,k,1,l,l,3) = azeroL 
               pmat(i,k,1,l,l,4) = bzeroL 
@@ -1358,8 +1416,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
            end select
    
            if(wallBC == 'isothermal') then
-              do k=1,n3
-              do i=1,n1
+              do k=kc,kc
+              do i=i0,i1
                   fac1 = fac/Jac(i,j)/rho(i,j,k)
                   pmat(i,k,1,5,1,l) = -fac1*(T(i,j,k)/gamma - qsq(i,j,k)/2.d0)
                   pmat(i,k,1,5,2,l) = -fac1*vcov(i,j,k,1)
@@ -1370,8 +1428,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
               enddo
               enddo
            elseif(wallBC == 'adiabatic') then
-              do k=1,n3
-              do i=1,n1
+              do k=kc,kc
+              do i=i0,i1
                   fac1 = fac/Jac(i,j)/rho(i,j,k)
                   pmat(i,k,1,5,1,l) = -fac1*(T(i,j,k)/gamma - qsq(i,j,k)/2.d0)
                   pmat(i,k,1,5,2,l) = -fac1*vcov(i,j,k,1)
@@ -1389,8 +1447,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     if (ibc(2)==0) then
        do l=2,4
            pmat(:,:,n2,l,:,:) = zero
-           do k=1,n3
-           do i=1,n1
+           do k=kc,kc
+           do i=i0,i1
                pmat(i,k,n2,l,l,3) = azeroL
                pmat(i,k,n2,l,l,2) = bzeroL
                pmat(i,k,n2,l,l,1) = czeroL
@@ -1403,14 +1461,14 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     endif
 
     ! Solve the block pentadiagonal systems
-    call penta1bc(n1*n3, n2, 5, pmat, bvec, pmult, pfact)
+    call penta1bc(i1-i0+1, n2, 5, pmat, bvec, pmult, pfact)
 
 
 
     do l=1,5
-    do k=1,n3
+    do k=kc,kc
     do j=1,n2
-    do i=1,n1
+    do i=i0,i1
         rhs(i,j,k,l) = bvec(i,k,j,l)
     enddo
     enddo
@@ -1419,7 +1477,7 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
 
 
 return
-end subroutine yADIsweep
+end subroutine yADIsweep_lines
 
 
 

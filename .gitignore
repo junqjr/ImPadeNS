@@ -15,3 +15,5 @@ run/
 # Third-party libraries built locally (CGNS, HDF5)
 libs/
 __pycache__/
+cases/tools/bitwise_runs/
+cases/degrez_sbli/ychunk_sweep/
