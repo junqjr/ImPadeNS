@@ -64,8 +64,10 @@ subroutine fluxevaluate(ig, n1, n2, n3, q, qflux, musgs, ccipr, ducros, muArt_s,
     allocate(Source(n1,n2,n3,4))
     allocate(dTdx(n1,n2,n3,3))
 
-    ! Initialize fluxes and other variables to zero
-    qflux(:,:,:,:) = zero
+    ! qflux is not reset here: component 1 is assigned, and the first update of
+    ! components 2-5 below is written as zero + tmp1, the same operation as the
+    ! former reset followed by qflux = qflux + tmp1 (bitwise identical,
+    ! including the sign of zero), without the extra pass over qflux
 
     ! Find the primitive variables
     ! The variables obtained are
@@ -770,7 +772,7 @@ subroutine fluxevaluate(ig, n1, n2, n3, q, qflux, musgs, ccipr, ducros, muArt_s,
     call xint(n1, n2, n3, q(:,:,:,2), tmp1, 'R', 'F', ig, MPI_X_COMM)
     tmp4 = -tmp1*uvwint(:,:,:,1) ! \rho * u^1 * u^1
     call xder(n1, n2, n3, tmp4, tmp1, 'L', 'F', ig, dx(1), MPI_X_COMM) ! -d(\rho * u^1 * u^1) / d(xi^1)
-    qflux(:,:,:,2)=qflux(:,:,:,2)+tmp1 
+    qflux(:,:,:,2) = zero + tmp1   ! first update (see top)
     Source(:,:,:,1) = tmp4 ! \rho * u^1 * u^1
 
     call xint(n1, n2, n3, q(:,:,:,2), tmp1, 'R', 'F', ig, MPI_X_COMM)
@@ -830,7 +832,7 @@ subroutine fluxevaluate(ig, n1, n2, n3, q, qflux, musgs, ccipr, ducros, muArt_s,
     call yint(n1, n2, n3, q(:,:,:,2), tmp1, 'L', 'F', ig)
     tmp4=-tmp1*uvwint(:,:,:,4) ! \rho * u^1 * u^2
     call xder(n1, n2, n3, tmp4, tmp1, 'R', 'F', ig, dx(1), MPI_X_COMM) ! -d(\rho * u^1 * u^2) / d(xi^1)
-    qflux(:,:,:,3)=qflux(:,:,:,3)+tmp1
+    qflux(:,:,:,3) = zero + tmp1   ! first update (see top)
     Source(:,:,:,3) = tmp4 ! -\rho * u^1 * u^2
 
     call yint(n1, n2, n3, p, tmp1, 'L', 'F', ig)
@@ -910,7 +912,7 @@ subroutine fluxevaluate(ig, n1, n2, n3, q, qflux, musgs, ccipr, ducros, muArt_s,
        call zint(n1, n2, n3, q(:,:,:,2), tmp1, 'L', ig, MPI_Z_COMM)
        tmp4=-tmp1*uvwint(:,:,:,7) ! \rho * u^1 * u^3
        call xder(n1, n2, n3, tmp4, tmp1, 'R', 'F', ig, dx(1), MPI_X_COMM) ! d( \rho * u^1 * u^3) / d(xi^1)
-       qflux(:,:,:,4)=qflux(:,:,:,4)+tmp1
+       qflux(:,:,:,4) = zero + tmp1   ! first update (see top)
    
        tmp4=tau(:,:,:,7) ! tau^{31}
        call xder(n1, n2, n3, tmp4, tmp1, 'R', 'F', ig, dx(1), MPI_X_COMM) ! d(tau^{31})/ d(xi^1)
@@ -1017,7 +1019,7 @@ subroutine fluxevaluate(ig, n1, n2, n3, q, qflux, musgs, ccipr, ducros, muArt_s,
         tmp4(:,:,k)=-tmp2(:,:,k)*uvw(:,:,k,1) ! -(E + p)*u^1
     enddo
     call xder(n1, n2, n3, tmp4, tmp1, 'R', 'F', ig, dx(1), MPI_X_COMM) ! d[-(E + p)*u^1] / d(xi^1)
-    qflux(:,:,:,5)=qflux(:,:,:,5)+tmp1
+    qflux(:,:,:,5) = zero + tmp1   ! first update (see top)
 
     do k=1,n3
         tmp4(:,:,k)=Jac(:,:,2)*muij(:,:,k,1)*dTdx(:,:,k,1) ! \sqrt(g)*[mu/(Re*Pr) + k_art]*[g^{11}*dT/d(xi^1) + g^{12}*dT/d(xi^2)]
