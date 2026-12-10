@@ -655,6 +655,17 @@ end
 subroutine MPI_triLUPeriodicSolveM(a, b, c, r, s1, s2, n, lot, icomm)
         real a(n), b(n), c(n), r(lot,n)
         real s1(n), s2(n)
+        call MPI_triLUPeriodicSolveM2(a, b, c, r, s1, s2, n, lot, icomm, .true.)
+        return
+end
+
+!> Same as MPI_triLUPeriodicSolveM; with dofwd = .false. the forward
+!! elimination r(:,i) = r(:,i) - r(:,i-1)*a(i) is skipped because the
+!! caller has already done it while assembling r (zdirint).
+subroutine MPI_triLUPeriodicSolveM2(a, b, c, r, s1, s2, n, lot, icomm, dofwd)
+        real a(n), b(n), c(n), r(lot,n)
+        real s1(n), s2(n)
+        logical dofwd
         include "mpif.h"
         real const(lot)
         real r1(lot), r2(lot)
@@ -677,9 +688,11 @@ subroutine MPI_triLUPeriodicSolveM(a, b, c, r, s1, s2, n, lot, icomm)
 
         ! Forward elimination
         ! Upper boundary in s1(i)
+        if (dofwd) then
         do i=2,n
                 r(:,i) = r(:,i) - r(:,i-1)*a(i)
         end do
+        endif
 
         ! Backward elimination
         ! Lower boundary in s2(i)

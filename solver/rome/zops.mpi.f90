@@ -174,6 +174,119 @@ end subroutine zgaussfilt
 
 !=======================================================================
 subroutine zdirint(lot, n, g, dg, lrflag, icomm)
+    ! Compact interpolation along z (periodic, distributed over icomm).
+    ! Optimised, bitwise identical to the legacy version:
+    !  - the right-hand side reads g and the two halo planes directly instead
+    !    of copying g into a padded work array (same operands, same order);
+    !  - the LU factors of the constant matrix are cached (no MPI_Allgather
+    !    per call);
+    !  - the forward elimination of the tridiagonal solve is done plane by
+    !    plane right after each right-hand-side plane is formed (each element
+    !    gets the same operations as in MPI_triLUPeriodicSolveM).
+    use intcoeffs_mod
+    use padecache_mod, only: cached_triPeriodicLU, PADE_ZINT
+    implicit none
+    include 'mpif.h'
+
+    integer                 :: lot, n, icomm
+    character(len=1)        :: lrflag
+    real, dimension(lot, n) :: g, dg
+    real, dimension(n)      :: a, b, c, s1, s2
+    real, allocatable       :: gleft(:,:), gright(:,:)
+    integer                 :: i, j, k
+    integer                 :: nproc, irank, ierr, ileftproc, irightproc
+    integer                 :: status(MPI_status_size)
+    real                    :: alfa, p, q
+
+    if (n < 4) then
+       call zdirint_small(lot, n, g, dg, lrflag, icomm)
+       return
+    endif
+
+    alfa = alfa_int
+    p    = p_int
+    q    = q_int
+
+    ! Get communicator info
+    call MPI_comm_size (icomm, nproc, ierr)
+    call MPI_comm_rank (icomm, irank, ierr)
+    ileftproc = irank - 1
+    if (irank == 0) ileftproc = nproc-1
+    irightproc = irank + 1
+    if (irank == nproc-1) irightproc = 0
+
+    ! Communicate interface values required for calculating RHS
+    allocate(gleft(lot,2))
+    allocate(gright(lot,2))
+
+    call MPI_SENDRECV(g(1,1), 2*lot, MPI_REAL8, ileftproc, 13, &
+                      gright(1,1), 2*lot, MPI_REAL8, irightproc, &
+                      13, icomm, status, ierr)
+
+    call MPI_SENDRECV(g(1,n-1), 2*lot, MPI_REAL8, irightproc, 14, &
+                      gleft(1,1), 2*lot, MPI_REAL8, ileftproc, &
+                      14, icomm, status, ierr)
+
+    ! Initialize LHS matrix and get the LU decomposition (cached)
+    a(1:n) = alfa
+    b(1:n) = 1.0d0
+    c(1:n) = alfa
+
+    call cached_triPeriodicLU(PADE_ZINT, a, b, c, s1, s2, n, icomm)
+
+    ! Right-hand side, plane by plane, followed by the forward elimination of
+    ! that plane. Padded index j = k+2 of the legacy work array gwork:
+    ! gwork(:,1:2) = gleft, gwork(:,3:n+2) = g, gwork(:,n+3:n+4) = gright.
+    if ((lrflag.eq.'l').or.(lrflag.eq.'L')) then
+       do k=1,n
+          if (k == 1) then
+             dg(:,k) = q*gleft(:,1) + p*gleft(:,2) + &
+                       p*g(:,1)     + q*g(:,2)
+          elseif (k == 2) then
+             dg(:,k) = q*gleft(:,2) + p*g(:,1) + &
+                       p*g(:,2)     + q*g(:,3)
+          elseif (k == n) then
+             dg(:,k) = q*g(:,n-2) + p*g(:,n-1) + &
+                       p*g(:,n)   + q*gright(:,1)
+          else
+             dg(:,k) = q*g(:,k-2) + p*g(:,k-1) + &
+                       p*g(:,k)   + q*g(:,k+1)
+          endif
+          if (k > 1) dg(:,k) = dg(:,k) - dg(:,k-1)*a(k)
+       enddo
+    endif
+
+    if ((lrflag.eq.'r').or.(lrflag.eq.'R')) then
+       do k=1,n
+          if (k == 1) then
+             dg(:,k) = q*gleft(:,2) + p*g(:,1) + &
+                       p*g(:,2)     + q*g(:,3)
+          elseif (k == n-1) then
+             dg(:,k) = q*g(:,n-2) + p*g(:,n-1) + &
+                       p*g(:,n)   + q*gright(:,1)
+          elseif (k == n) then
+             dg(:,k) = q*g(:,n-1)   + p*g(:,n) + &
+                       p*gright(:,1) + q*gright(:,2)
+          else
+             dg(:,k) = q*g(:,k-1) + p*g(:,k) + &
+                       p*g(:,k+1) + q*g(:,k+2)
+          endif
+          if (k > 1) dg(:,k) = dg(:,k) - dg(:,k-1)*a(k)
+       enddo
+    endif
+
+    deallocate(gleft)
+    deallocate(gright)
+
+    call MPI_triLUPeriodicSolveM2(a, b, c, dg, s1, s2, n, lot, icomm, .false.)
+
+return
+end subroutine zdirint
+
+
+!> Legacy z interpolation (padded work array), used when a rank holds fewer
+!! than 4 z-planes.
+subroutine zdirint_small(lot, n, g, dg, lrflag, icomm)
     use intcoeffs_mod
     implicit none
     include 'mpif.h'
@@ -250,13 +363,17 @@ subroutine zdirint(lot, n, g, dg, lrflag, icomm)
     call MPI_triLUPeriodicSolveM(a, b, c, dg, s1, s2, n, lot, icomm)
 
 return
-end subroutine zdirint
+end subroutine zdirint_small
 
 
 
 !=======================================================================
 subroutine zdirder(lot, n, g, dg, lrflag, ds, icomm)
+    ! Compact first derivative along z (periodic, distributed over icomm).
+    ! Optimised, bitwise identical to the legacy version: cached LU factors,
+    ! and the 1/ds scaling applied while forming the right-hand side.
     use dercoeffs_mod
+    use padecache_mod, only: cached_triPeriodicLU, PADE_ZDER
     implicit none
     include 'mpif.h'
 
@@ -302,37 +419,38 @@ subroutine zdirder(lot, n, g, dg, lrflag, ds, icomm)
     b(1:n) = 1.0d0
     c(1:n) = alfa
 
-    call  MPI_triPeriodicLU(a, b, c, s1, s2, n, icomm)
+    call cached_triPeriodicLU(PADE_ZDER, a, b, c, s1, s2, n, icomm)
 
 
     ! Evaluate the RHS matrix
     if ((lrflag.eq.'l').or.(lrflag.eq.'L')) then
        do k=3,n-1
-          dg(:,k) = -q*g(:,k-2) - p*g(:,k-1) + &
-                     p*g(:,k) + q*g(:,k+1)
+          dg(:,k) = dsinv*(-q*g(:,k-2) - p*g(:,k-1) + &
+                     p*g(:,k) + q*g(:,k+1))
        enddo
 
-       dg(:,1)    = p*(g(:,1) - gleft(:,2)) + q*(g(:,2) - gleft(:,1))
-       dg(:,2)    = p*(g(:,2) - g(:,1))     + q*(g(:,3) - gleft(:,2))
-       dg(:,n)    = p*(g(:,n) - g(:,n-1)) + q*(gright(:,1) - g(:,n-2))
+       dg(:,1)    = dsinv*(p*(g(:,1) - gleft(:,2)) + q*(g(:,2) - gleft(:,1)))
+       dg(:,2)    = dsinv*(p*(g(:,2) - g(:,1))     + q*(g(:,3) - gleft(:,2)))
+       dg(:,n)    = dsinv*(p*(g(:,n) - g(:,n-1)) + q*(gright(:,1) - g(:,n-2)))
     endif 
     
 
     if ((lrflag.eq.'r').or.(lrflag.eq.'R')) then
        do k=2,n-2
-          dg(:,k) = -q*g(:,k-1) - p*g(:,k) + &
-                     p*g(:,k+1) + q*g(:,k+2)
+          dg(:,k) = dsinv*(-q*g(:,k-1) - p*g(:,k) + &
+                     p*g(:,k+1) + q*g(:,k+2))
        enddo
 
-       dg(:,1)    = p*(g(:,2) - g(:,1))       + q*(g(:,3) - gleft(:,2))
-       dg(:,n)    = p*(gright(:,1) - g(:,n)) + q*(gright(:,2) - g(:,n-1))
-       dg(:,n-1)  = p*(g(:,n) - g(:,n-1))   + q*(gright(:,1) - g(:,n-2))
+       dg(:,1)    = dsinv*(p*(g(:,2) - g(:,1))       + q*(g(:,3) - gleft(:,2)))
+       dg(:,n)    = dsinv*(p*(gright(:,1) - g(:,n)) + q*(gright(:,2) - g(:,n-1)))
+       dg(:,n-1)  = dsinv*(p*(g(:,n) - g(:,n-1))   + q*(gright(:,1) - g(:,n-2)))
     endif
 
     deallocate(gleft)
     deallocate(gright)
 
-    dg=dsinv*dg
+    ! (the scaling by 1/ds, a separate pass dg = dsinv*dg in the legacy code,
+    !  is applied in the right-hand side above: same product, one pass less)
 
     call MPI_triLUPeriodicSolveM(a, b, c, dg, s1, s2, n, lot, icomm)
 

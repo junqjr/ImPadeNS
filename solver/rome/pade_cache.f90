@@ -42,6 +42,7 @@ module padecache_mod
     integer, parameter, public :: PADE_INT_L = 1, PADE_INT_R = 2
     integer, parameter, public :: PADE_DER_L = 3, PADE_DER_R = 4
     integer, parameter, public :: PADE_DER4C = 5
+    integer, parameter, public :: PADE_ZINT = 6, PADE_ZDER = 7   ! z direction (periodic)
 
     type lu_entry
         integer           :: op = 0, n = 0, icomm = 0, ng = 0
