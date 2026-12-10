@@ -7,7 +7,7 @@
 !=======================================================================
 !> @brief Compact interpolation along lines distributed over a communicator.
 !! @see disc_solvers
-subroutine MPI_pade_int(n, lot, g, dg, lrflag, pnflag, labels, icomm, haveHoles)
+subroutine MPI_pade_int(n, lot, gwork, dg, lrflag, pnflag, labels, icomm, haveHoles)
 
     use intcoeffs_mod
     use padecache_mod
@@ -19,15 +19,14 @@ subroutine MPI_pade_int(n, lot, g, dg, lrflag, pnflag, labels, icomm, haveHoles)
     character(len=1)             :: lrflag, pnflag
     logical                      :: haveHoles
     integer                      :: n, lot, icomm
-    real, dimension(lot,n)       :: g, dg
+    real, dimension(lot,n+10)    :: gwork   ! g in columns 6..n+5, halos filled here
+    real, dimension(lot,n)       :: dg
     integer, dimension(lot,n)    :: labels
 
     integer                      :: nproc, irank, ierr, ileftproc, irightproc
     integer                      :: status(MPI_status_size)
 
     integer                      :: i, j, k, jbeg, jend, ng
-    real, dimension(lot,5)       :: gleft, gright, gtmp
-    real, dimension(lot,n+10)    :: gwork
     real, dimension(lot,n)       :: a, b, c
     real, dimension(n)           :: alu, blu, clu, s1, s2
     real, allocatable            :: rbuf(:)
@@ -57,31 +56,27 @@ subroutine MPI_pade_int(n, lot, g, dg, lrflag, pnflag, labels, icomm, haveHoles)
     ng = pade_ng(n, icomm)
 
     ! Communicate interface values required for calculating RHS
-    gtmp(:,:) = g(:,1:5)
-    call MPI_SENDRECV(gtmp(1,1), 5*lot, MPI_REAL8, ileftproc, 13, &
-                      gright(1,1), 5*lot, MPI_REAL8, irightproc,  &
+    ! The caller packed g into columns 6..n+5 of gwork; the halo planes are
+    ! received directly into columns 1..5 and n+6..n+10 (the legacy code
+    ! copied g and both halos into a separate work array, same values).
+    call MPI_SENDRECV(gwork(1,6), 5*lot, MPI_REAL8, ileftproc, 13, &
+                      gwork(1,n+6), 5*lot, MPI_REAL8, irightproc,  &
                       13, icomm, status, ierr)
 
-    gtmp(:,:) = g(:,n-4:n)
-    call MPI_SENDRECV(gtmp(1,1), 5*lot, MPI_REAL8, irightproc, 14, &
-                      gleft(1,1), 5*lot, MPI_REAL8, ileftproc,     &
+    call MPI_SENDRECV(gwork(1,n+1), 5*lot, MPI_REAL8, irightproc, 14, &
+                      gwork(1,1), 5*lot, MPI_REAL8, ileftproc,     &
                       14, icomm, status, ierr)
 
     if(pnflag == 'n' .or. pnflag == 'N') then
       if(irank == 0) then
-        gleft(:,:) = 0
+        gwork(:,1:5) = 0
       endif
       if(irank == nproc-1) then
-        gright(:,:) = 0
+        gwork(:,n+6:n+10) = 0
       endif
     endif
 
-
-    gwork(:,1:5)      = gleft(:,1:5)
-    gwork(:,6:n+5)    = g(:,1:n)
-    gwork(:,n+6:n+10) = gright(:,1:5)
  
-    b(:,:) = 1.0
 
     jbeg = 1
     jend = n
@@ -91,7 +86,8 @@ subroutine MPI_pade_int(n, lot, g, dg, lrflag, pnflag, labels, icomm, haveHoles)
         ! If the grid doesn't have hole points, the LHS matrix doesn't change for 
         ! different grid lines and so I can use LU decompose to speed up the computation. 
         ! Otherwise proceed the slower route.
-        if(haveHoles) then 
+        if(haveHoles) then
+           b(:,:) = 1.0 
            do j=jbeg,jend
               k = j + 5
            do i=1,lot
@@ -210,7 +206,8 @@ subroutine MPI_pade_int(n, lot, g, dg, lrflag, pnflag, labels, icomm, haveHoles)
         ! If the grid doesn't have hole points, the LHS matrix doesn't change for 
         ! different grid lines and so I can use LU decompose to speed up the computation. 
         ! Otherwise proceed the slower route.
-        if(haveHoles) then 
+        if(haveHoles) then
+           b(:,:) = 1.0 
 
            do j=jbeg,jend
               k = j + 5
@@ -334,7 +331,7 @@ end subroutine MPI_pade_int
 !=======================================================================
 !> @brief Compact first derivative along lines distributed over a communicator.
 !! @see disc_solvers
-subroutine MPI_pade_der(n, lot, g, dg, lrflag, pnflag, labels, ds, icomm, haveHoles)
+subroutine MPI_pade_der(n, lot, gwork, dg, lrflag, pnflag, labels, ds, icomm, haveHoles)
 
     use dercoeffs_mod
     use padecache_mod
@@ -347,15 +344,14 @@ subroutine MPI_pade_der(n, lot, g, dg, lrflag, pnflag, labels, ds, icomm, haveHo
     logical                      :: haveHoles
     integer                      :: n, lot, icomm
     real                         :: ds, dsinv
-    real, dimension(lot,n)       :: g, dg
+    real, dimension(lot,n+10)    :: gwork   ! g in columns 6..n+5, halos filled here
+    real, dimension(lot,n)       :: dg
     integer, dimension(lot,n)    :: labels
 
     integer                      :: nproc, irank, ierr, ileftproc, irightproc
     integer                      :: status(MPI_status_size)
 
     integer                      :: i, j, k, jbeg, jend, ng
-    real, dimension(lot,5)       :: gleft, gright, gtmp
-    real, dimension(lot,n+10)    :: gwork
     real, dimension(lot,n)       :: a, b, c
     real, dimension(n)           :: alu, blu, clu, s1, s2
     real, allocatable            :: rbuf(:)
@@ -387,31 +383,27 @@ subroutine MPI_pade_der(n, lot, g, dg, lrflag, pnflag, labels, ds, icomm, haveHo
 
 
     ! Communicate interface values required for calculating RHS
-    gtmp(:,:) = g(:,1:5)
-    call MPI_SENDRECV(gtmp(1,1), 5*lot, MPI_REAL8, ileftproc, 13, &
-                      gright(1,1), 5*lot, MPI_REAL8, irightproc,  &
+    ! The caller packed g into columns 6..n+5 of gwork; the halo planes are
+    ! received directly into columns 1..5 and n+6..n+10 (the legacy code
+    ! copied g and both halos into a separate work array, same values).
+    call MPI_SENDRECV(gwork(1,6), 5*lot, MPI_REAL8, ileftproc, 13, &
+                      gwork(1,n+6), 5*lot, MPI_REAL8, irightproc,  &
                       13, icomm, status, ierr)
 
-    gtmp(:,:) = g(:,n-4:n)
-    call MPI_SENDRECV(gtmp(1,1), 5*lot, MPI_REAL8, irightproc, 14, &
-                      gleft(1,1), 5*lot, MPI_REAL8, ileftproc,     &
+    call MPI_SENDRECV(gwork(1,n+1), 5*lot, MPI_REAL8, irightproc, 14, &
+                      gwork(1,1), 5*lot, MPI_REAL8, ileftproc,     &
                       14, icomm, status, ierr)
 
     if(pnflag == 'n' .or. pnflag == 'N') then
       if(irank == 0) then
-        gleft(:,:) = 0
+        gwork(:,1:5) = 0
       endif
       if(irank == nproc-1) then
-        gright(:,:) = 0
+        gwork(:,n+6:n+10) = 0
       endif
     endif
 
 
-    gwork(:,1:5)     = gleft(:,1:5)
-    gwork(:,6:n+5)   = g(:,1:n)
-    gwork(:,n+6:n+10) = gright(:,1:5)
-
-    b(:,:) = 1.0
 
     jbeg = 1
     jend = n
@@ -424,6 +416,7 @@ subroutine MPI_pade_der(n, lot, g, dg, lrflag, pnflag, labels, ds, icomm, haveHo
         ! different grid lines and so I can use LU decompose to speed up the computation.
         ! Otherwise proceed the slower route.
         if(haveHoles) then
+           b(:,:) = 1.0
            do j=jbeg,jend
               k = j + 5
            do i=1,lot
@@ -560,6 +553,7 @@ subroutine MPI_pade_der(n, lot, g, dg, lrflag, pnflag, labels, ds, icomm, haveHo
         ! different grid lines and so I can use LU decompose to speed up the computation.
         ! Otherwise proceed the slower route.
         if(haveHoles) then
+           b(:,:) = 1.0
            do j=jbeg,jend
               k = j + 5
            do i=1,lot

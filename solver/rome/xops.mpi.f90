@@ -40,14 +40,48 @@ subroutine xbatch_pack(n1, n2, n3, nk, k0, xin, g)
      integer :: n1, n2, n3, nk, k0
      real, dimension(n1, n2, n3)   :: xin
      real, dimension(n2*nk, n1)    :: g
-     integer :: j, kk, l
+     integer, parameter :: bs = 32          ! tile size of the transpose
+     integer :: i, j, kk, l, ii, jj
+     ! Cache-blocked transpose (pure data movement): bs x bs tiles keep both
+     ! the source rows and the destination columns in cache.
      do kk = 1, nk
-        do j = 1, n2
-           l = (kk-1)*n2 + j
-           g(l, 1:n1) = xin(1:n1, j, k0+kk-1)
+        do jj = 1, n2, bs
+        do ii = 1, n1, bs
+           do j = jj, min(n2, jj+bs-1)
+              l = (kk-1)*n2 + j
+              do i = ii, min(n1, ii+bs-1)
+                 g(l, i) = xin(i, j, k0+kk-1)
+              enddo
+           enddo
+        enddo
         enddo
      enddo
 end subroutine xbatch_pack
+
+
+!> Same as xbatch_pack, but into columns 6..n1+5 of g(n2*nk, n1+10): the
+!! layout MPI_pade_int / MPI_pade_der use with their 5-plane halos, so they
+!! need no copy of their own.
+subroutine xbatch_pack_pad(n1, n2, n3, nk, k0, xin, g)
+     implicit none
+     integer :: n1, n2, n3, nk, k0
+     real, dimension(n1, n2, n3)   :: xin
+     real, dimension(n2*nk, n1+10) :: g
+     integer, parameter :: bs = 32
+     integer :: i, j, kk, l, ii, jj
+     do kk = 1, nk
+        do jj = 1, n2, bs
+        do ii = 1, n1, bs
+           do j = jj, min(n2, jj+bs-1)
+              l = (kk-1)*n2 + j
+              do i = ii, min(n1, ii+bs-1)
+                 g(l, i+5) = xin(i, j, k0+kk-1)
+              enddo
+           enddo
+        enddo
+        enddo
+     enddo
+end subroutine xbatch_pack_pad
 
 
 subroutine xbatch_unpack(n1, n2, n3, nk, k0, g, xout)
@@ -55,11 +89,18 @@ subroutine xbatch_unpack(n1, n2, n3, nk, k0, g, xout)
      integer :: n1, n2, n3, nk, k0
      real, dimension(n2*nk, n1)    :: g
      real, dimension(n1, n2, n3)   :: xout
-     integer :: j, kk, l
+     integer, parameter :: bs = 32          ! tile size of the transpose
+     integer :: i, j, kk, l, ii, jj
      do kk = 1, nk
-        do j = 1, n2
-           l = (kk-1)*n2 + j
-           xout(1:n1, j, k0+kk-1) = g(l, 1:n1)
+        do jj = 1, n2, bs
+        do ii = 1, n1, bs
+           do j = jj, min(n2, jj+bs-1)
+              l = (kk-1)*n2 + j
+              do i = ii, min(n1, ii+bs-1)
+                 xout(i, j, k0+kk-1) = g(l, i)
+              enddo
+           enddo
+        enddo
         enddo
      enddo
 end subroutine xbatch_unpack
@@ -147,7 +188,7 @@ subroutine xint(n1, n2, n3, xin, xout, lrflag, fgflag, igrid, icomm)
 
      nkb = pade_xbatch(n1, n2, n3)
      allocate(lab2(n2,n1), glab(n2*nkb*n1))
-     allocate(g(n2*nkb*n1), dg(n2*nkb*n1))
+     allocate(g(n2*nkb*(n1+10)), dg(n2*nkb*n1))   ! g padded with 5+5 halo planes
 
      call xline_labels(n1, n2, igrid, fgflag, lab2, pnflag, haveHoles)
 
@@ -157,7 +198,7 @@ subroutine xint(n1, n2, n3, xin, xout, lrflag, fgflag, igrid, icomm)
         lot = n2*nk
         if (nk /= nklab) call xbatch_labels(n1, n2, nk, lab2, glab)
         nklab = nk
-        call xbatch_pack(n1, n2, n3, nk, k0, xin, g)
+        call xbatch_pack_pad(n1, n2, n3, nk, k0, xin, g)
         call MPI_pade_int(n1, lot, g, dg, lrflag, pnflag, glab, icomm, haveHoles)
         call xbatch_unpack(n1, n2, n3, nk, k0, dg, xout)
      enddo
@@ -195,7 +236,7 @@ subroutine xder(n1, n2, n3, xin, xout, lrflag, fgflag, igrid, ds, icomm)
 
      nkb = pade_xbatch(n1, n2, n3)
      allocate(lab2(n2,n1), glab(n2*nkb*n1))
-     allocate(g(n2*nkb*n1), dg(n2*nkb*n1))
+     allocate(g(n2*nkb*(n1+10)), dg(n2*nkb*n1))   ! g padded with 5+5 halo planes
 
      call xline_labels(n1, n2, igrid, fgflag, lab2, pnflag, haveHoles)
 
@@ -205,7 +246,7 @@ subroutine xder(n1, n2, n3, xin, xout, lrflag, fgflag, igrid, ds, icomm)
         lot = n2*nk
         if (nk /= nklab) call xbatch_labels(n1, n2, nk, lab2, glab)
         nklab = nk
-        call xbatch_pack(n1, n2, n3, nk, k0, xin, g)
+        call xbatch_pack_pad(n1, n2, n3, nk, k0, xin, g)
         call MPI_pade_der(n1, lot, g, dg, lrflag, pnflag, glab, ds, icomm, haveHoles)
         call xbatch_unpack(n1, n2, n3, nk, k0, dg, xout)
      enddo
