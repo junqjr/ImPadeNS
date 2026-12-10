@@ -47,7 +47,7 @@ def main():
     summary = (f"{a.nx}x{a.ny}x{a.nz} = {npts / 1e6:.2f} M points, px={a.px} pz={a.pz}, "
                f"{a.steps} steps")
     lvo.setup("degrez", "Degrez SBLI", cmd, a.px * a.pz, npts, a.out, a.time,
-              not a.no_exclusive, summary)
+              not a.no_exclusive, summary, xbatch=a.xbatch)
 
 
 if __name__ == "__main__":

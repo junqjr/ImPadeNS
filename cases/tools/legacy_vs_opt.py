@@ -44,7 +44,7 @@ module list
 export OMP_NUM_THREADS=1
 export I_MPI_PIN=1                 # one rank per physical core
 export I_MPI_PIN_DOMAIN=core
-
+{env}
 date
 mpirun -np $SLURM_NTASKS ./codigo
 echo "Done"
@@ -104,14 +104,26 @@ def set_frestart(d, every):
         open(p, "w").write(s)
 
 
+XBATCH_ENV = """
+# x-direction batching of the optimised solver (no effect on the legacy one):
+# IMPADENS_XBATCH_ELEMS=1 processes one k-plane per call, as the legacy code,
+# keeping the cached LU factors; larger values (solver default 65536 elements)
+# batch several k-planes per MPI call. Change it here to compare.
+export IMPADENS_XBATCH_ELEMS={xbatch}
+"""
+
+
 def add_common_args(ap, time="04:00:00"):
     ap.add_argument("--time", default=time, help=f"SLURM time limit (default {time})")
+    ap.add_argument("--xbatch", type=int, default=1, metavar="N",
+                    help="IMPADENS_XBATCH_ELEMS for the optimised run (default 1: x batching off, "
+                         "LU cache kept; 0: leave unset, solver default 65536)")
     ap.add_argument("--no-exclusive", action="store_true",
                     help="do not reserve the whole node (timings less reliable)")
 
 
 def setup(name, title, gen_cmd, ntasks, npoints, out, time, exclusive, summary,
-          restart_every=None, submit=True):
+          restart_every=None, submit=True, xbatch=1):
     """gen_cmd(folder) -> list: the generator command writing the case into folder."""
     for suffix, job, tree, what in (("_case", name, "solver_legacy", "legacy solver"),
                                     ("_case_opt", name + "_opt", "solver", "optimised solver")):
@@ -136,7 +148,9 @@ def setup(name, title, gen_cmd, ntasks, npoints, out, time, exclusive, summary,
         with open(os.path.join(d, "run.sbatch"), "w") as f:
             f.write(SBATCH.format(job=job, ntasks=ntasks, time=time, what=what, title=title,
                                   summary=summary,
-                                  exclusive="#SBATCH --exclusive" if exclusive else ""))
+                                  exclusive="#SBATCH --exclusive" if exclusive else "",
+                                  env=XBATCH_ENV.format(xbatch=xbatch)
+                                  if tree == "solver" and xbatch > 0 else ""))
     last = r.stdout.strip().splitlines()
     print("\n".join(l for l in last if "written" not in l))
     print(f"{summary}; ~{BYTES_PER_POINT * npoints / 1e9:.0f} GB in total, "

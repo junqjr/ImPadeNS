@@ -885,12 +885,18 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     real, dimension(n1,n2,n3)   :: visc1_b, visc2_b
     real, dimension(n1,n3,5,2)  :: bcrhs
 
-    real, allocatable           :: pmat(:,:,:,:,:,:), bvec(:,:,:,:)
-    real, allocatable           :: pmult(:), pfact(:)
-    real, allocatable           :: Jac_y(:,:,:,:,:), R(:,:,:,:,:)
+    ! Work arrays kept between calls (about 185 numbers per grid point): they
+    ! were allocated, zeroed and freed on every call (3 times per time step),
+    ! and that memset alone was ~10% of the run time on calc-08. They are
+    ! reallocated only when the block size changes. Because they are saved,
+    ! this routine must not be called concurrently (e.g. from OpenMP threads).
+    ! Memory: they now stay allocated for the whole run (~1.5 KB per point).
+    real, allocatable, save     :: pmat(:,:,:,:,:,:), bvec(:,:,:,:)
+    real, allocatable, save     :: pmult(:), pfact(:)
+    real, allocatable, save     :: Jac_y(:,:,:,:,:), R(:,:,:,:,:)
 
     ! Need x-Jacobian for the source terms
-    real, allocatable           :: Jac_x(:,:,:,:)
+    real, allocatable, save     :: Jac_x(:,:,:,:)
 
     real                        :: lhsalfa, lhsp, lhsq
     real                        :: beta, dy, fac, fac1
@@ -899,10 +905,18 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     integer                     :: i, j, k, l, m, info
 
 
-    allocate(pmat(n1,n3,n2,5,5,5))
-    allocate(bvec(n1,n3,n2,5))
-    allocate(Jac_y(n1,n3,n2,5,5), R(n1,n3,n2,5,5))
-    allocate(Jac_x(n1,n3,n2,5))
+    if (allocated(bvec)) then
+        if (any(shape(bvec) /= [n1,n3,n2,5])) then
+            deallocate(pmat, bvec, Jac_y, R, Jac_x, pmult, pfact)
+        endif
+    endif
+    if (.not. allocated(bvec)) then
+        allocate(pmat(n1,n3,n2,5,5,5))
+        allocate(bvec(n1,n3,n2,5))
+        allocate(Jac_y(n1,n3,n2,5,5), R(n1,n3,n2,5,5))
+        allocate(Jac_x(n1,n3,n2,5))
+        allocate(pmult(n1*n3), pfact(n1*n3))
+    endif
 
     Jac_y = zero
 
@@ -1017,7 +1031,14 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
 
 
     ! Initialize the block pentadiagonal matrix
-    pmat = zero
+    ! Only the entries that are accumulated (+=) need zeroing: band 3 of every
+    ! row, and band 4 of the last row, which the assembly does not write (only
+    ! the ibc(2)==0 branch below sets it, after zeroing). Bands 1 and 5
+    ! are assigned everywhere; bands 2 and 4 of the interior rows are assigned
+    ! below from their initial value (lhsalfa on the block diagonal, else 0)
+    ! with the same operations as before, so the matrix is bitwise unchanged.
+    pmat(:,:,:,:,:,3)  = zero
+    pmat(:,:,n2,:,:,4) = zero
 
     ! Initialize the diagonals of the diagonal blocks to 1
     do l=1,5
@@ -1183,8 +1204,9 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
             scoef3  = -beta*39.d0/18.d0/dy**2
 
             if (l==m) then
-                pmat(:,:,j,l,l,4) = lhsalfa
-                pmat(:,:,j,l,l,2) = lhsalfa
+                fac = lhsalfa
+            else
+                fac = zero
             endif
 
             ! Assign the Sub-SubDiagonal first
@@ -1197,7 +1219,7 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
             ! Assign the SubDiagonal
             do k=1,n3
             do i=1,n1
-                pmat(i,k,j,l,m,2) = pmat(i,k,j,l,m,2) - coef1*Jac_y(i,k,j-1,l,m)  - scoef1*R(i,k,j-1,l,m)
+                pmat(i,k,j,l,m,2) = fac - coef1*Jac_y(i,k,j-1,l,m)  - scoef1*R(i,k,j-1,l,m)
             enddo
             enddo
 
@@ -1212,7 +1234,7 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
             ! Assign the SuperDiagonal
             do k=1,n3
             do i=1,n1
-                pmat(i,k,j,l,m,4) = pmat(i,k,j,l,m,4) + coef1*Jac_y(i,k,j+1,l,m) - scoef1*R(i,k,j+1,l,m)
+                pmat(i,k,j,l,m,4) = fac + coef1*Jac_y(i,k,j+1,l,m) - scoef1*R(i,k,j+1,l,m)
             enddo
             enddo
 
@@ -1380,14 +1402,9 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
        enddo
     endif
 
-    allocate(pmult(n1*n3))
-    allocate(pfact(n1*n3))
-
     ! Solve the block pentadiagonal systems
     call penta1bc(n1*n3, n2, 5, pmat, bvec, pmult, pfact)
 
-    deallocate(pmult)
-    deallocate(pfact)
 
 
     do l=1,5
@@ -1400,11 +1417,6 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     enddo
     enddo
 
-    deallocate(Jac_y, R)
-    deallocate(Jac_x)
-
-    deallocate(pmat)
-    deallocate(bvec)
 
 return
 end subroutine yADIsweep

@@ -63,7 +63,7 @@ def main():
         name = f"naca0012_{preset}"
         lvo.setup(name, f"NACA0012 overset, {preset}", cmd, a.px * a.pz, npts, a.out, a.time,
                   not a.no_exclusive, summary, restart_every=max(1, a.steps // max(1, a.nout)),
-                  submit=False)
+                  submit=False, xbatch=a.xbatch)
         names.append(name)
     sub = lvo.write_submit(a.out, names, "submit_all.sh")
     print(f"submit all {2 * len(names)} runs (one after the other) with: {os.path.relpath(sub)}")

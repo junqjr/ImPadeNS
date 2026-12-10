@@ -51,7 +51,7 @@ def main():
     summary = (f"{a.preset} preset, O-grid {a.nxo}x{a.ny}x{a.nzo} + H-grid {a.nxh}x{a.ny}x{a.nzo // 2}"
                f" = {npts / 1e6:.2f} M points, px={a.px} pz={a.pz}, {a.steps} steps")
     lvo.setup("cylinder", "Cylinder overset", cmd, a.px * a.pz, npts, a.out, a.time,
-              not a.no_exclusive, summary, restart_every=max(1, a.steps // max(1, a.nout)))
+              not a.no_exclusive, summary, xbatch=a.xbatch, restart_every=max(1, a.steps // max(1, a.nout)))
 
 
 if __name__ == "__main__":

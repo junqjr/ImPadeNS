@@ -60,6 +60,10 @@ python3 ../tools/compare_runs.py degrez_case degrez_case_opt    # time per step,
 
 `../tools/compare_runs.py` reads the newest `*.out` of each folder for the timings, using the same method as `collect_scaling.py`. It then compares every restart file the two runs have in common. The two builds should give bitwise-identical restart files: a 3-D 4-rank test was identical. Any difference larger than round-off points to a bug. The default case needs about 12 GB in total. The jobs ask for `--exclusive` so that other jobs don't disturb the timings; use `--no-exclusive` to turn this off.
 
+**x batching of the optimised solver.** Each optimised `run.sbatch` exports `IMPADENS_XBATCH_ELEMS` (default 1: one k-plane per x-direction call, as in the legacy code, with the cached LU factors kept). On calc-08 (ifx), the batched x operators were slower than the legacy ones. Use `--xbatch 65536` (the solver default) or another value to compare, or `--xbatch 0` to leave the variable unset.
+
+**Profiling.** `profile_vtune.sbatch` runs VTune hotspots on rank 0 for both solvers on the same 3-D case, and writes `hotspots_*.csv` and `summary_*.txt`. VTune needs `kernel.yama.ptrace_scope = 0` while it runs (`sudo sysctl -w kernel.yama.ptrace_scope=0`, set it back to 1 afterwards). Keep `kernel.perf_event_paranoid` at its Ubuntu default of 4 so that VTune uses software sampling. With 1, VTune 2025.2 tried hardware sampling on this CPU and failed with a `pmu-type` error. For a call tree: `vtune -report top-down -r prof_legacy/vt_legacy.* -format csv > topdown_legacy.csv`.
+
 ## Scaling studies
 
 The grid size is set with `--nx --ny --nz` (and the domain with `--x0 --x1 --ytop --lz`). The decomposition is set with `--px --pz` (MPI ranks = px·pz). `--steps N` runs exactly N time steps, which is what a benchmark needs.
