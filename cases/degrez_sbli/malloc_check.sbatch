@@ -46,7 +46,8 @@ runcase () {  # runcase <name> [VAR=value ...]
     mkdir -p "$d/output" "$d/2D"
     echo "== $(basename $d) ($(date +%T)) $*"
     (cd "$d" && env "$@" mpirun -np $SLURM_NTASKS \
-        python3 "$TOOLS/rusage_wrap.py" "$d/rusage" "$ROOT/solver/rome/codigo" > run_1.out 2>&1)
+        python3 "$TOOLS/rusage_wrap.py" "$d/rusage" "$ROOT/solver/rome/codigo" > run_1.out 2>&1) || {
+        echo "solver failed in $d; last lines of run_1.out:"; tail -15 "$d/run_1.out"; exit 1; }
 }
 
 runcase default
