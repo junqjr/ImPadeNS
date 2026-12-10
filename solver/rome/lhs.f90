@@ -888,7 +888,9 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     ! Work arrays kept between calls (about 185 numbers per grid point): they
     ! were allocated, zeroed and freed on every call (3 times per time step),
     ! and that memset alone was ~10% of the run time on calc-08. They are
-    ! reallocated only when the block size changes.
+    ! reallocated only when the block size changes. Because they are saved,
+    ! this routine must not be called concurrently (e.g. from OpenMP threads).
+    ! Memory: they now stay allocated for the whole run (~1.5 KB per point).
     real, allocatable, save     :: pmat(:,:,:,:,:,:), bvec(:,:,:,:)
     real, allocatable, save     :: pmult(:), pfact(:)
     real, allocatable, save     :: Jac_y(:,:,:,:,:), R(:,:,:,:,:)
@@ -1030,7 +1032,8 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
 
     ! Initialize the block pentadiagonal matrix
     ! Only the entries that are accumulated (+=) need zeroing: band 3 of every
-    ! row, and band 4 of the last row, which is never written. Bands 1 and 5
+    ! row, and band 4 of the last row, which the assembly does not write (only
+    ! the ibc(2)==0 branch below sets it, after zeroing). Bands 1 and 5
     ! are assigned everywhere; bands 2 and 4 of the interior rows are assigned
     ! below from their initial value (lhsalfa on the block diagonal, else 0)
     ! with the same operations as before, so the matrix is bitwise unchanged.
