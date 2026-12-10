@@ -37,6 +37,9 @@ def summary(outdir):
                 rows.append(json.load(fh))
     if not rows:
         return "no rusage.* files in " + outdir
+    bad = [r["rc"] for r in rows if r.get("rc", 0) != 0]
+    if bad:
+        return f"FAILED: {len(bad)} of {len(rows)} ranks exited with code {bad[0]} (see run_1.out)"
     tot = {k: sum(r[k] for r in rows) for k in ("user", "sys", "minflt", "majflt", "maxrss_kb")}
     touched_gb = tot["minflt"] * PAGE_KB / 1024**2
     rss_gb = tot["maxrss_kb"] / 1024**2
@@ -54,7 +57,9 @@ def main():
         print(__doc__)
         return 2
     outdir, cmd = sys.argv[1], sys.argv[2:]
-    rc = subprocess.call(cmd)
+    # close_fds=False: Intel MPI passes the launcher connection to each rank as
+    # an inherited file descriptor (PMI_FD); closing it makes MPI_Init fail
+    rc = subprocess.call(cmd, close_fds=False)
     r = resource.getrusage(resource.RUSAGE_CHILDREN)
     os.makedirs(outdir, exist_ok=True)
     with open(os.path.join(outdir, f"rusage.{rank():05d}"), "w") as fh:
