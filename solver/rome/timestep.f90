@@ -708,6 +708,8 @@ subroutine imp_341(iter, ig, n1, n2, n3, dti, foundNaN)
 
     timp = time + dti
 
+    qsp = flowvars(ig)%qref(1:n1,1:n2,1:n3,1:5)
+
     do iimp=1,nimp
 
         ! Evaluate flux
@@ -727,8 +729,9 @@ subroutine imp_341(iter, ig, n1, n2, n3, dti, foundNaN)
         sgsflag = .false.
         artvisflag = .false.
    
-        ! Apply sponges wherever applicable
-        qsp = flowvars(ig)%qref(1:n1,1:n2,1:n3,1:5)
+        ! Apply sponges wherever applicable (qsp, the reference state, is
+        ! copied once per step before the sub-iterations; the sponges do not
+        ! modify it)
 
 
         if (inoutbdry(ig)%i0sponge == 1) then

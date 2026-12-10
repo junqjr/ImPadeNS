@@ -1009,13 +1009,24 @@ subroutine yADIsweep_lines(i0, i1, kc, n1, n2, n3, rhs, rho, T, vcont, vcov, c, 
 
 
 
-    Jac_y = zero
+    ! Jac_y and R are not reset as a whole: the entries that the formulas
+    ! below leave at zero are set to zero explicitly in the same loops, so
+    ! every entry gets the same value as before (bitwise identical)
 
     ! Calculate and store the inviscid Jacobian
 
     do k=kc,kc
     do j=1,n2
     do i=i0,i1
+        Jac_y(i,k,j,1,1) = zero
+        Jac_y(i,k,j,1,2) = zero
+        Jac_y(i,k,j,1,4) = zero
+        Jac_y(i,k,j,1,5) = zero
+        Jac_y(i,k,j,2,4) = zero
+        Jac_y(i,k,j,2,5) = zero
+        Jac_y(i,k,j,4,2) = zero
+        Jac_y(i,k,j,4,5) = zero
+
         Jac_y(i,k,j,1,3) = one
 
         Jac_y(i,k,j,2,1) = -vcont(i,j,k,1)*vcont(i,j,k,2)
@@ -1050,11 +1061,24 @@ subroutine yADIsweep_lines(i0, i1, kc, n1, n2, n3, rhs, rho, T, vcont, vcov, c, 
 
 
     ! Calculate the matrix R (see notes) and store in R 
-    R = 0.d0
-
     do k=kc,kc
     do j=1,n2
     do i=i0,i1
+        R(i,k,j,1,1) = 0.d0
+        R(i,k,j,1,2) = 0.d0
+        R(i,k,j,1,3) = 0.d0
+        R(i,k,j,1,4) = 0.d0
+        R(i,k,j,1,5) = 0.d0
+        R(i,k,j,2,3) = 0.d0
+        R(i,k,j,2,4) = 0.d0
+        R(i,k,j,2,5) = 0.d0
+        R(i,k,j,3,2) = 0.d0
+        R(i,k,j,3,4) = 0.d0
+        R(i,k,j,3,5) = 0.d0
+        R(i,k,j,4,2) = 0.d0
+        R(i,k,j,4,3) = 0.d0
+        R(i,k,j,4,5) = 0.d0
+
         R(i,k,j,2,1) = - vcont(i,j,k,1)/rho(i,j,k)
         R(i,k,j,2,2) =   1.d0/rho(i,j,k)
 
