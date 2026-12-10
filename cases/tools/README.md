@@ -5,6 +5,7 @@
 | `legacy_vs_opt.py` | Used by each case's `make_comparison.py`. It writes `<case>_case/` (legacy solver, job `<case>`) and `<case>_case_opt/` (optimised solver, job `<case>_opt`), each with a `run.sbatch`, plus `submit_both.sh`, which chains the two jobs. `write_submit` chains several cases in one script, as `naca0012/make_comparison.py` does with `submit_all.sh`. |
 | `compare_runs.py` | Compares two runs: time per step, total wall time, speed-up, and the differences between their common restart files. |
 | `cgns_slices.py` | Draws 2-D cuts of the CGNS output as PNG images, and optionally MP4 movies: Mach number, p, T, ρ, u, numerical schlieren or \|∇ρ\|. It cuts every block of an overset case and masks the hole. It needs only h5py and matplotlib, no ParaView. |
+| `bitwise_check.py` | Regression test: runs short, small cases (Degrez 2-D and 3-D, NACA overset, cylinder) with both solvers and checks that the restart files are bitwise identical. Run it after every change to `solver/`, on the production machine and compiler. |
 | `runlog.py` | Reads the time per step from a solver log. Also used by `degrez_sbli/collect_scaling.py`. |
 
 The `run.sbatch` template loads the calc-08 modules (`intel-all/2025.2`, `hdf5/gcc/13.2.0/1.12.1`); edit `legacy_vs_opt.py` for another machine.
@@ -26,3 +27,13 @@ python3 cgns_slices.py naca0012_case_opt --cut j=1 --var p             # wall ma
 - **Overset hole:** the hole points come from `flags.dat` in the run folder, because the CGNS `Iblank` field does not mark them.
 - **Output:** images go to `<run folder>/png/` (change it with `--outdir`). `--movie` also needs `ffmpeg`.
 - **File format:** the files must be HDF5 CGNS, which is the CGNS default. Convert ADF files with `adf2hdf`.
+
+## Bitwise regression test (`bitwise_check.py`)
+
+```bash
+python3 bitwise_check.py                       # both binaries of this repository, 4 ranks, all cases
+python3 bitwise_check.py --np 12 --pz 3        # also split the span in the 3-D cases
+python3 bitwise_check.py --opt-env IMPADENS_YCHUNK=5 --opt-env IMPADENS_XBATCH_ELEMS=65536
+```
+
+It prints PASS or FAIL per case, and its exit status is 0 only if every restart file is identical. A few minutes on calc-08. Failed cases are kept in `bitwise_runs/` for inspection.

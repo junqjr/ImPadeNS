@@ -62,6 +62,8 @@ python3 ../tools/compare_runs.py degrez_case degrez_case_opt    # time per step,
 
 **x batching of the optimised solver.** Each optimised `run.sbatch` exports `IMPADENS_XBATCH_ELEMS` (default 1: one k-plane per x-direction call, as in the legacy code, with the cached LU factors kept). On calc-08 (ifx), the batched x operators were slower than the legacy ones. Use `--xbatch 65536` (the solver default) or another value to compare, or `--xbatch 0` to leave the variable unset.
 
+**Chunked y-sweep.** The implicit y-sweep of the optimised solver processes the grid lines in chunks of `IMPADENS_YCHUNK` lines (default 16), so that the block matrix of a chunk stays in cache. The results are bitwise identical for any chunk size. `ychunk_sweep.sbatch` times a range of chunk sizes against the legacy solver on the 3-D case (`CHUNKS="8 16 32" STEPS=40 sbatch ychunk_sweep.sbatch`).
+
 **Profiling.** `profile_vtune.sbatch` runs VTune hotspots on rank 0 for both solvers on the same 3-D case, and writes `hotspots_*.csv` and `summary_*.txt`. VTune needs `kernel.yama.ptrace_scope = 0` while it runs (`sudo sysctl -w kernel.yama.ptrace_scope=0`, set it back to 1 afterwards). Keep `kernel.perf_event_paranoid` at its Ubuntu default of 4 so that VTune uses software sampling. With 1, VTune 2025.2 tried hardware sampling on this CPU and failed with a `pmu-type` error. For a call tree: `vtune -report top-down -r prof_legacy/vt_legacy.* -format csv > topdown_legacy.csv`.
 
 ## Scaling studies
