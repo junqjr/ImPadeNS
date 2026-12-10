@@ -278,7 +278,11 @@ subroutine xADIsweep(n1, n2, n3, rhs, rho, u, v, w, c, g, Jac, fac, bcflag, qin)
     real, dimension(n2,n3,6)    :: qin
     real                        :: fac, eswitch
     integer, dimension(2)       :: bcflag
-    integer                     :: i, j, k, l, n23
+    integer                     :: i, j, k, l, n23, jb
+    ! j-block of the (j,k,i)-ordered coefficient arrays: the stores go through
+    ! whole cache lines instead of one element per line; every element is
+    ! computed by the same expression as before
+    integer, parameter          :: JBLK = 8
 
     real                        :: dp, drho, du
       
@@ -365,12 +369,30 @@ subroutine xADIsweep(n1, n2, n3, rhs, rho, u, v, w, c, g, Jac, fac, bcflag, qin)
         if (l == 4) eswitch = one
         if (l == 5) eswitch = -one
     
-        xsubsub  = zero
-        xsub     = zero
-        xdiag    = one
-        xsup     = zero
-        xsupsup  = zero
-        bvec     = zero
+        ! xdiag is only set by the boundary closures, so it is reset to one for
+        ! every variable. On interior ranks every point of the four off-diagonals
+        ! and of bvec is written below; on boundary ranks only the first and the
+        ! last three i-planes are partly written (boundary closures), so only
+        ! those planes are reset to zero. Tiny blocks keep the full reset.
+        xdiag = one
+        if (isInteriorProcessor .and. n1 >= 7) then
+            continue
+        elseif (n1 >= 7) then
+            do i = 1, n1
+                if (i > 3 .and. i < n1-2) cycle
+                xsubsub(:,:,i) = zero
+                xsub(:,:,i)    = zero
+                xsup(:,:,i)    = zero
+                xsupsup(:,:,i) = zero
+                bvec(:,:,i)    = zero
+            enddo
+        else
+            xsubsub  = zero
+            xsub     = zero
+            xsup     = zero
+            xsupsup  = zero
+            bvec     = zero
+        endif
 
     
         
@@ -400,13 +422,15 @@ subroutine xADIsweep(n1, n2, n3, rhs, rho, u, v, w, c, g, Jac, fac, bcflag, qin)
    
            ! The interior points
            do k=1,n3
-           do j=1,n2
+           do jb=1,n2,JBLK
            do i=3,n1-2
+           do j=jb,min(jb+JBLK-1,n2)
                xsupsup(j,k,i) = lhsq*fac*(u(i+2,j,k)+eswitch*gc(i+2,j,k))
                xsup(j,k,i)    = lhsalfa + lhsp*fac*(u(i+1,j,k)+eswitch*gc(i+1,j,k))
                xsub(j,k,i)    = lhsalfa - lhsp*fac*(u(i-1,j,k)+eswitch*gc(i-1,j,k))
                xsubsub(j,k,i) = -lhsq*fac*(u(i-2,j,k)+eswitch*gc(i-2,j,k))
                bvec(j,k,i)    = lhsalfa*rhs(i-1,j,k,l) + rhs(i,j,k,l) + lhsalfa*rhs(i+1,j,k,l)
+           enddo
            enddo
            enddo
            enddo
@@ -538,13 +562,15 @@ subroutine xADIsweep(n1, n2, n3, rhs, rho, u, v, w, c, g, Jac, fac, bcflag, qin)
                lhsp    = 28.d0/36.d0
                lhsq    = 1.d0/36.d0
                do k=1,n3
-               do j=1,n2
+               do jb=1,n2,JBLK
                do i=4,n1-2
+               do j=jb,min(jb+JBLK-1,n2)
                    xsupsup(j,k,i) = lhsq*fac*(u(i+2,j,k)+eswitch*gc(i+2,j,k))
                    xsup(j,k,i)    = lhsalfa + lhsp*fac*(u(i+1,j,k)+eswitch*gc(i+1,j,k))
                    xsub(j,k,i)    = lhsalfa - lhsp*fac*(u(i-1,j,k)+eswitch*gc(i-1,j,k))
                    xsubsub(j,k,i) = -lhsq*fac*(u(i-2,j,k)+eswitch*gc(i-2,j,k))
                    bvec(j,k,i)    = lhsalfa*rhs(i-1,j,k,l) + rhs(i,j,k,l) + lhsalfa*rhs(i+1,j,k,l)
+               enddo
                enddo
                enddo
                enddo
@@ -599,13 +625,15 @@ subroutine xADIsweep(n1, n2, n3, rhs, rho, u, v, w, c, g, Jac, fac, bcflag, qin)
    
                   ! The interior points
                   do k=1,n3
-                  do j=1,n2
+                  do jb=1,n2,JBLK
                   do i=3,n1-3
+                  do j=jb,min(jb+JBLK-1,n2)
                       xsupsup(j,k,i) = lhsq*fac*(u(i+2,j,k)+eswitch*gc(i+2,j,k))
                       xsup(j,k,i)    = lhsalfa + lhsp*fac*(u(i+1,j,k)+eswitch*gc(i+1,j,k))
                       xsub(j,k,i)    = lhsalfa - lhsp*fac*(u(i-1,j,k)+eswitch*gc(i-1,j,k))
                       xsubsub(j,k,i) = -lhsq*fac*(u(i-2,j,k)+eswitch*gc(i-2,j,k))
                       bvec(j,k,i)    = lhsalfa*rhs(i-1,j,k,l) + rhs(i,j,k,l) + lhsalfa*rhs(i+1,j,k,l)
+                  enddo
                   enddo
                   enddo
                   enddo
@@ -763,12 +791,17 @@ subroutine zADIsweep(n1, n2, n3, rhs, rho, w, c, g, fac)
         if (l == 4) eswitch = one
         if (l == 5) eswitch = -one
 
-        zsubsub  = zero
-        zsub     = zero
-        zdiag    = one
-        zsup     = zero
-        zsupsup  = zero
-        bvec     = zero
+        ! Every point of the four off-diagonals and of bvec is written below
+        ! (k = 1, 2, 3..n3-2, n3-1, n3); zdiag is never written, so only it
+        ! needs resetting. Tiny blocks keep the full reset.
+        zdiag = one
+        if (n3 < 4) then
+            zsubsub  = zero
+            zsub     = zero
+            zsup     = zero
+            zsupsup  = zero
+            bvec     = zero
+        endif
 
 
         lhsalfa = 1.d0/3.d0
