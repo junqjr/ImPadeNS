@@ -16,14 +16,21 @@ F90FILES = data.f90 pade_cache.f90 main.f90 mpi_setup.f90 initialize.f90 body_fo
 CGNS_DIR ?= $(abspath $(CURDIR)/../../libs/cgns-intel)
 HDF5_DIR ?= /opt/hdf5/gcc/13.2.0/1.12.1
 
-# Vector instruction set: AVX-512 by default; AVX2 for older CPUs with
-#     make VECFLAGS=-march=core-avx2
-VECFLAGS ?= -xCORE-AVX512 -qopt-zmm-usage=high
+# Vector instruction set: AVX2 by default. On calc-08 (Intel Xeon, ifx 2025.2)
+# it was 7.3 % faster than AVX-512 with -qopt-zmm-usage=high (and 3.5 % faster
+# than with -qopt-zmm-usage=low), with bitwise-identical results, and it is the
+# instruction set of AMD EPYC nodes (Irene Rome). AVX-512 with
+#     make VECFLAGS="-xCORE-AVX512 -qopt-zmm-usage=high"
+# (see cases/degrez_sbli/flags_sweep.sbatch to compare on another machine).
+VECFLAGS ?= -march=core-avx2
 
 # Optimisation level and floating-point model of "make opt" (the default
 # keeps the results bitwise identical to solver_legacy), and extra link flags
-# (needed with -ipo), e.g.
-#     make OPTFLAGS="-O3 -fp-model fast=1 -ipo" LINKFLAGS=-ipo
+# (needed with -ipo). The fastest build measured on calc-08, 2.2 % faster than
+# the default but no longer bitwise identical (differences ~1e-14 after a few
+# steps; check with cases/tools/bitwise_check.py --tol):
+#     make opt OPTFLAGS="-O3 -fp-model fast=1 -ipo" \
+#              LINKFLAGS="-ipo -O3 -fp-model fast=1 -march=core-avx2 -fma -ftz"
 OPTFLAGS ?= -O2 -fp-model precise
 LINKFLAGS ?=
 

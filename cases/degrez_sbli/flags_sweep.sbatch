@@ -11,13 +11,13 @@
 # own copy of solver/rome, checked against legacy on the small cases of
 # bitwise_check.py (largest relative difference per conserved variable), and
 # timed on the 3-D Degrez case (640 x 128 x 64, px = 5, pz = 4). The variant
-# "base" is the default build (bitwise identical to legacy) and is the timing
-# reference.
+# "base" is the default build of the makefile (AVX2, bitwise identical to
+# legacy) and is the timing reference; avx512 and zmmlow are AVX-512 builds.
 #
 # Submit from ImPadeNS/cases/degrez_sbli:
 #   sbatch flags_sweep.sbatch
-#   VARIANTS="base o3fast" STEPS=40 sbatch flags_sweep.sbatch
-#   VARIANTS="base avx2 zmmlow avx2fast avx2ipo" REPEAT=2 sbatch flags_sweep.sbatch
+#   VARIANTS="base o3 o3fast" STEPS=40 sbatch flags_sweep.sbatch
+#   REPEAT=2 sbatch flags_sweep.sbatch
 #
 # Results: flags_sweep/<variant>/{build.log, tol.txt}, flags_sweep/run_<variant>/
 # and the summary at the end of this job's output.
@@ -39,20 +39,18 @@ TOL=${TOL:-1e-8}
 OUT=$HERE/flags_sweep
 mkdir -p "$OUT"
 
-AVX512="-xCORE-AVX512 -qopt-zmm-usage=high"
-# name | OPTFLAGS | VECFLAGS | LINKFLAGS
+AVX2="-march=core-avx2"
+# name | OPTFLAGS | VECFLAGS | LINKFLAGS   (base = the default build of the makefile)
 ALL_VARIANTS=(
-  "base   | -O2 -fp-model precise         | $AVX512           | "
-  "o3     | -O3 -fp-model precise         | $AVX512           | "
-  "fast   | -O2 -fp-model fast=1          | $AVX512           | "
-  "o3fast | -O3 -fp-model fast=1          | $AVX512           | "
-  "ipo    | -O3 -fp-model fast=1 -ipo     | $AVX512           | -ipo -O3 -fp-model fast=1 $AVX512 -fma -ftz"
-  "avx2   | -O2 -fp-model precise         | -march=core-avx2  | "
-  "zmmlow | -O2 -fp-model precise         | -xCORE-AVX512 -qopt-zmm-usage=low | "
-  "avx2fast | -O2 -fp-model fast=1        | -march=core-avx2  | "
-  "avx2ipo  | -O3 -fp-model fast=1 -ipo   | -march=core-avx2  | -ipo -O3 -fp-model fast=1 -march=core-avx2 -fma -ftz"
+  "base   | -O2 -fp-model precise         | $AVX2  | "
+  "o3     | -O3 -fp-model precise         | $AVX2  | "
+  "fast   | -O2 -fp-model fast=1          | $AVX2  | "
+  "o3fast | -O3 -fp-model fast=1          | $AVX2  | "
+  "ipo    | -O3 -fp-model fast=1 -ipo     | $AVX2  | -ipo -O3 -fp-model fast=1 $AVX2 -fma -ftz"
+  "avx512 | -O2 -fp-model precise         | -xCORE-AVX512 -qopt-zmm-usage=high | "
+  "zmmlow | -O2 -fp-model precise         | -xCORE-AVX512 -qopt-zmm-usage=low  | "
 )
-VARIANTS=${VARIANTS:-"base o3 fast o3fast ipo avx2"}
+VARIANTS=${VARIANTS:-"base avx512 zmmlow fast ipo"}
 REPEAT=${REPEAT:-1}     # timing runs per variant, interleaved (base avx2 base avx2 ...)
 
 field () { echo "$1" | cut -d'|' -f"$2" | sed 's/^ *//; s/ *$//'; }
