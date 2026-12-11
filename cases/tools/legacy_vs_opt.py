@@ -71,7 +71,7 @@ export OMP_NUM_THREADS=1""",
         launch="srun -n $SLURM_NTASKS --cpu-bind=cores ./codigo"),
 }
 SITE = {"name": "calc08", "account": "", "qos": "", "partition": "",
-        "modules": "intel-oneapi-all/2023.1"}
+        "modules": "intel-oneapi-all/2025.1.2 hdf5/1.12.0"}
 
 
 def default_site():

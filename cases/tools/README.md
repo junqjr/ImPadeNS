@@ -61,20 +61,22 @@ The comparison generators (`make_comparison.py` of each case) take `--site jeanz
 
 ### First time on Jean Zay
 
-1. **Compiler and HDF5.** Load the compiler, an HDF5 module (for CGNS) and Python with numpy. Find the module names with `module avail hdf5 python`. The default list is `intel-oneapi-all/2023.1 python`, set in `sites/jeanzay.sh`; to use other modules, export `JZ_MODULES` before `sbatch`, or edit the file.
-2. **CGNS.** Build it once, with the same compiler, into `libs/cgns-intel`:
+The default modules (`sites/jeanzay.sh`) are `python intel-oneapi-all/2025.1.2 hdf5/1.12.0`. They are loaded in that order so that the compiler and Intel MPI come before Python's own libraries. oneAPI 2025.1 is the version closest to calc-08's 2025.2, and its Intel MPI (2021.15) has `mpiifx`. To use other modules, export `JZ_MODULES` before `sbatch`.
+
+The IDRIS module `cgns/4.1.2-mpi-int64` is not used. The solvers `use cgns`, which needs a `cgns.mod` written by the same Fortran compiler, and that module is the MPI-parallel build. CGNS is built once instead:
+
+1. **CGNS**, into `libs/cgns-intel`, against serial HDF5:
    ```bash
-   module purge; module load intel-oneapi-all/2023.1 cmake <hdf5 module>
-   HDF5_DIR=$HDF5_ROOT bash solver/build_cgns.sh     # or HDF5_DIR=/path/to/hdf5
+   module purge; module load intel-oneapi-all/2025.1.2 hdf5/1.12.0 cmake
+   bash solver/build_cgns.sh
    ```
-   If GitHub cannot be reached, download the CGNS source elsewhere and pass it with `CGNS_SRC=`.
-3. **Both solvers.** Older Intel MPI versions have no `mpiifx`, hence the `MPIF90` argument:
+   The script finds HDF5 from the module (`HDF5_ROOT` or the location of `h5dump`); otherwise set `HDF5_DIR=`. If GitHub cannot be reached, download the CGNS source elsewhere and pass it with `CGNS_SRC=`.
+2. **Both solvers**, in the same shell (`HDF5_DIR` is printed by `build_cgns.sh`):
    ```bash
-   make -C solver/rome        MPIF90="mpiifort -fc=ifx" HDF5_DIR=$HDF5_ROOT
-   make -C solver_legacy/rome MPIF90="mpiifort -fc=ifx" HDF5_DIR=$HDF5_ROOT
+   make -C solver/rome        HDF5_DIR=<hdf5 prefix>
+   make -C solver_legacy/rome HDF5_DIR=<hdf5 prefix>
    ```
-4. **Paths for the jobs.** Export `HDF5_DIR` (and `CGNS_DIR` if it is not `libs/cgns-intel`) before `sbatch`, so that the jobs that build their own copies (`flags_sweep.sbatch`) find the libraries.
-5. **Tests.** On one 40-core node:
+3. **Tests.** On one 40-core node:
    ```bash
    cd cases/tools
    sbatch -A <project>@cpu --qos=qos_cpu-dev bitwise_check.sbatch          # bitwise identity, this compiler
@@ -82,4 +84,4 @@ The comparison generators (`make_comparison.py` of each case) take `--site jeanz
    CHUNKS=32 sbatch -A <project>@cpu --ntasks=40 --qos=qos_cpu-dev ychunk_sweep.sbatch   # legacy vs optimised
    REPEAT=2 sbatch -A <project>@cpu --ntasks=40 flags_sweep.sbatch                       # compiler flags
    ```
-   Runs of at most 2 h can use `--qos=qos_cpu-dev`, which usually starts sooner.
+   Runs of at most 2 h can use `--qos=qos_cpu-dev`, which usually starts sooner. The jobs load the modules themselves, and `flags_sweep.sbatch` finds HDF5 the same way as `build_cgns.sh`.
