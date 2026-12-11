@@ -71,9 +71,9 @@ The IDRIS module `cgns/4.1.2-mpi-int64` is not used. The solvers `use cgns`, whi
    bash solver/build_cgns.sh
    ```
    The script finds HDF5 from the module (`HDF5_ROOT` or the location of `h5dump`); otherwise set `HDF5_DIR=`. If GitHub cannot be reached, download the CGNS source elsewhere and pass it with `CGNS_SRC=`.
-2. **Both solvers**, in the same shell (`HDF5_DIR` is printed by `build_cgns.sh`):
+2. **Both solvers**, in the same shell (`HDF5_DIR` is printed by `build_cgns.sh`). On Jean Zay's Cascade Lake nodes, AVX-512 is faster than the AVX2 default (see below), so the optimised solver is built with it:
    ```bash
-   make -C solver/rome        HDF5_DIR=<hdf5 prefix>
+   make -C solver/rome        HDF5_DIR=<hdf5 prefix> VECFLAGS="-xCORE-AVX512 -qopt-zmm-usage=high"
    make -C solver_legacy/rome HDF5_DIR=<hdf5 prefix>
    ```
 3. **Tests.** On one 40-core node:
@@ -85,3 +85,18 @@ The IDRIS module `cgns/4.1.2-mpi-int64` is not used. The solvers `use cgns`, whi
    REPEAT=2 sbatch -A <project>@cpu --ntasks=40 flags_sweep.sbatch                       # compiler flags
    ```
    Runs of at most 2 h can use `--qos=qos_cpu-dev`, which usually starts sooner. The jobs load the modules themselves, and `flags_sweep.sbatch` finds HDF5 the same way as `build_cgns.sh`.
+
+### Flag sweep on Jean Zay
+
+One 40-core node (2 × Xeon Gold 6248), ifx 2025.1, 3-D Degrez case 10 × 4, 30 steps, two interleaved runs each:
+
+| Build | s/step | vs AVX2 default | Difference to legacy |
+|---|---|---|---|
+| AVX2 (default) | 3.091 | 1 | bitwise identical |
+| **AVX-512, `-qopt-zmm-usage=high`** | **3.008** | **1.028** | **bitwise identical** |
+| AVX-512, `-qopt-zmm-usage=low` | 3.036 | 1.018 | bitwise identical |
+| AVX2, `-fp-model fast=1` | 3.084 | 1.002 | 3e-14 |
+| AVX2, `-O3 -fp-model fast=1 -ipo` | 3.073 | 1.006 | 3e-14 |
+
+On calc-08 AVX2 was the fastest by 7 %; on Jean Zay AVX-512 is, by 3 %. In both places the fast floating-point model and `-ipo` gain too little to give up bitwise identity.
+
