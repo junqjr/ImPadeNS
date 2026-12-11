@@ -6,8 +6,7 @@
 !> @brief Sets haveNaN if the array contains a NaN.
 subroutine nanDetect(lot, q, haveNaN)
 ! -----------------------------------------------------------------------
-! Purpose: Test the array q(lot) for NaNs. Works with ifort and gfortran
-! without any special flags. Use the flag -Kieee for pgf90.
+! Purpose: Test the array q(lot) for NaNs and infinities.
 !
 ! R. Bhaskaran
 ! January 10th, 2009
@@ -20,18 +19,22 @@ subroutine nanDetect(lot, q, haveNaN)
       real, dimension(lot) :: q
 
       ! Local variables
-      real                 :: max_q
+      integer(8)           :: bits
+      integer              :: i
 
-
-      max_q = maxval(q)
-
+      ! A value is NaN or +-Inf when all 11 exponent bits are set. The test
+      ! is done on the bit pattern, so that it cannot be removed by
+      ! fast floating-point models (-fp-model fast, -ffast-math), which may
+      ! assume that NaN never occurs and fold x /= x to false. Unlike a test
+      ! on maxval(q), which may skip NaNs, it finds a single NaN anywhere.
       haveNaN = 0
-
-      ! This works, but should use ieee_is_nan with a Fortran 2003 compiler.
-      if(max_q /= max_q) haveNaN = 1
-
-      ! Test for +- Infinity -- again this must be replaced by ieee_isfinite.
-      if(abs(max_q) > huge(max_q)) haveNaN = 1
+      do i = 1, lot
+          bits = transfer(q(i), bits)
+          if (iand(ishft(bits, -52), 2047_8) == 2047_8) then
+              haveNaN = 1
+              exit
+          endif
+      enddo
 
 return
 end subroutine nanDetect

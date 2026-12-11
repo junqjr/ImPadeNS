@@ -95,8 +95,11 @@ def main():
         for ga, gb in zip(qa, qb):
             if ga.shape != gb.shape:
                 sys.exit(f"  {f}: different grids {ga.shape} vs {gb.shape}")
+            # momentum components are scaled by the largest of the three, so a
+            # component that is ~0 everywhere is not judged against round-off
+            mom = max(np.abs(ga[..., l]).max() for l in (1, 2, 3))
             for l, n in enumerate(NAMES):
-                ref = np.abs(ga[..., l]).max()
+                ref = mom if l in (1, 2, 3) else np.abs(ga[..., l]).max()
                 if ref == 0:
                     continue
                 worst.append((np.abs(ga[..., l] - gb[..., l]).max() / ref, n))
