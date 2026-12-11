@@ -37,3 +37,16 @@ python3 bitwise_check.py --opt-env IMPADENS_YCHUNK=5 --opt-env IMPADENS_XBATCH_E
 ```
 
 It prints PASS or FAIL per case, and its exit status is 0 only if every restart file is identical. A few minutes on calc-08. Failed cases are kept in `bitwise_runs/` for inspection.
+
+**Builds that are not meant to be bitwise identical** (other compiler flags, a changed algorithm): with `--tol`, a case passes when the largest difference of every conserved variable is at most the tolerance. Differences are measured as `max|q - q_legacy| / max|q_legacy|`; the three momentum components are scaled by the largest of them, so that ρu3 of a spanwise-homogeneous flow, which is close to zero everywhere, is not compared with its own round-off.
+
+```bash
+python3 bitwise_check.py --opt /path/to/variant/codigo --tol 1e-8
+```
+
+The cases react very differently to round-off. In a local test with gfortran, a build at `-O3 -march=native` (no fast-math) differed from legacy after 6 steps by:
+- about 1e-14 on both Degrez cases;
+- 3e-4 on the supersonic NACA case. Its impulsive start with shock capturing amplifies any round-off change, most likely through the threshold switches of the shock and LAD sensors;
+- 4e-6 on the cylinder.
+
+So use the Degrez cases as a strict test (they must stay at round-off level). For NACA and the cylinder, compare against the level that a pure round-off change produces, such as the `o3` variant of `flags_sweep.sbatch`, and validate a new build on physical quantities from longer runs.

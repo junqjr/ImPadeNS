@@ -20,6 +20,13 @@ HDF5_DIR ?= /opt/hdf5/gcc/13.2.0/1.12.1
 #     make VECFLAGS=-march=core-avx2
 VECFLAGS ?= -xCORE-AVX512 -qopt-zmm-usage=high
 
+# Optimisation level and floating-point model of "make opt" (the default
+# keeps the results bitwise identical to solver_legacy), and extra link flags
+# (needed with -ipo), e.g.
+#     make OPTFLAGS="-O3 -fp-model fast=1 -ipo" LINKFLAGS=-ipo
+OPTFLAGS ?= -O2 -fp-model precise
+LINKFLAGS ?=
+
 ARCH = -heap-arrays -D_REENTRANT -r8 -convert big_endian -qmkl -B$(PWD)/libs -I$(CGNS_DIR)/include
 
 LIBS = -L$(CGNS_DIR)/lib -Wl,-rpath,$(CGNS_DIR)/lib -lcgns \
@@ -70,7 +77,7 @@ debug ::
 	@make all "FLAGS = -O0 -ftrapuv -gen-interfaces -warn interfaces -heap-arrays -debug all -g -traceback -check uninit -check format -check output_conversion $(FLAGS)"
 	
 opt::
-	@make all "FLAGS =-heap-arrays -O2 -fp-model precise $(VECFLAGS) -align array64byte -fma -ftz -fomit-frame-pointer $(FLAGS)"
+	@make all "FLAGS =-heap-arrays $(OPTFLAGS) $(VECFLAGS) -align array64byte -fma -ftz -fomit-frame-pointer $(FLAGS)"
 	#@make all "FLAGS =-heap-arrays -O2 -march=core-avx2 $(FLAGS)"
 	#@make all "FLAGS =-heap-arrays -xHost -O2 -fp-model precise -march=core-avx2 -align array64byte -fma -ftz -fomit-frame-pointer $(FLAGS)"
 	#@make all "FLAGS =-heap-arrays -O2 $(FLAGS)"
@@ -81,8 +88,8 @@ clean::
 	clear; rm -rf obj a.out *.kmo *.mod *genmod.f90 *genmod.mod $(NAME)
 
 a.out: obj $(OFILES)
-	@echo "$(LD) $(OFILES) $(LIBS)"
-	@cd obj; $(LD) $(OFILES) $(LIBS); mv a.out ../$(NAME)
+	@echo "$(LD) $(LINKFLAGS) $(OFILES) $(LIBS)"
+	@cd obj; $(LD) $(LINKFLAGS) $(OFILES) $(LIBS); mv a.out ../$(NAME)
 obj:
 	mkdir obj
 

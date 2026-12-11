@@ -71,6 +71,13 @@ python3 ../tools/compare_runs.py degrez_case degrez_case_opt    # time per step,
 
 All restart files were bitwise identical to legacy. From 16 lines upwards the times are within about 1% of each other, so the default of 32 is the middle of that plateau and keeps the work arrays small (~1.5 KB × 32 × ny per rank). `ychunk_sweep.sbatch` times a range of chunk sizes against the legacy solver on the 3-D case (`CHUNKS="8 16 32" STEPS=40 sbatch ychunk_sweep.sbatch`).
 
+**Compiler flags.** `flags_sweep.sbatch` builds the optimised solver with several sets of flags, each in its own copy of `solver/rome` (`make opt OPTFLAGS=... VECFLAGS=... LINKFLAGS=...`, see the makefile). It checks each build against legacy with `bitwise_check.py --tol` and times it on the 3-D case against the default build (`base`, bitwise identical to legacy). Variants: `base` (`-O2 -fp-model precise`, AVX-512), `o3` (`-O3`), `fast` (`-fp-model fast=1`), `o3fast`, `ipo` (`-O3 -fp-model fast=1 -ipo`) and `avx2` (`-march=core-avx2`, the instruction set of Irene's AMD Rome nodes). Only the default build is bitwise identical to legacy; see `../tools/README.md` for how to read the differences of the others.
+
+```bash
+sbatch flags_sweep.sbatch                          # all variants, 30 steps
+VARIANTS="base o3fast" STEPS=40 sbatch flags_sweep.sbatch
+```
+
 **Profiling.** `profile_vtune.sbatch` runs VTune hotspots on rank 0 for both solvers on the same 3-D case, and writes `hotspots_*.csv` and `summary_*.txt`. VTune needs `kernel.yama.ptrace_scope = 0` while it runs (`sudo sysctl -w kernel.yama.ptrace_scope=0`, set it back to 1 afterwards). Keep `kernel.perf_event_paranoid` at its Ubuntu default of 4 so that VTune uses software sampling. With 1, VTune 2025.2 tried hardware sampling on this CPU and failed with a `pmu-type` error. For a call tree: `vtune -report top-down -r prof_legacy/vt_legacy.* -format csv > topdown_legacy.csv`.
 
 ## Scaling studies

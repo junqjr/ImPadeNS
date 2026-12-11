@@ -16,6 +16,14 @@ the RK3 background grid.
 Exit status 0 if every restart file is bitwise identical, 1 otherwise.
 Run it on the machine and with the compiler you use for production: bitwise
 identity is checked for that build only.
+
+With --tol, a build that is not meant to be bitwise identical (other compiler
+flags, a different algorithm) passes when the largest difference of every
+conserved variable, max|q_new - q_ref| / max|q_ref| (for the momentum
+components: / the largest momentum component), is at most TOL; the
+differences are printed for every case:
+
+  python3 bitwise_check.py --opt /path/to/variant/codigo --tol 1e-8
 """
 import argparse
 import glob
@@ -29,6 +37,30 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 import legacy_vs_opt as lvo  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "cases", "naca0012"))
+NAMES = ["rho", "rho.u1", "rho.u2", "rho.u3", "E"]
+
+
+def max_rel_diff(pa, pb):
+    """Largest max|q_b - q_a| / scale over the grids, per conserved variable.
+
+    The scale is max|q_a| of the variable itself for rho and E, and the largest
+    of the three momentum components for each momentum component, so that a
+    component that is nearly zero everywhere (rho.u3 of a spanwise-homogeneous
+    flow) is not judged against its own round-off."""
+    import numpy as np
+    from compare_restart import flow_fields
+    worst = [0.0] * 5
+    for ga, gb in zip(flow_fields(pa), flow_fields(pb)):
+        if ga.shape != gb.shape:
+            return [float("inf")] * 5
+        mom = max(np.abs(ga[..., l]).max() for l in (1, 2, 3))
+        for l in range(5):
+            ref = mom if l in (1, 2, 3) else np.abs(ga[..., l]).max()
+            d = np.abs(ga[..., l] - gb[..., l]).max()
+            r = d / ref if ref > 0 else d
+            worst[l] = max(worst[l], float(r) if np.isfinite(r) else float("inf"))
+    return worst
 
 CASES = ["degrez2d", "degrez3d", "naca", "cylinder"]
 
@@ -77,6 +109,8 @@ def main():
                     help="environment of the optimised run (repeatable)")
     ap.add_argument("--workdir", default=os.path.join(HERE, "bitwise_runs"))
     ap.add_argument("--keep", action="store_true", help="keep the run folders")
+    ap.add_argument("--tol", type=float, default=0.0,
+                    help="pass when max|dq|/max|q| <= TOL for every variable (default 0: bitwise)")
     a = ap.parse_args()
 
     if a.np % a.pz or a.np // a.pz < 4 or a.pz == 2:
@@ -110,10 +144,18 @@ def main():
         ok = rc1 == 0 and rc2 == 0 and len(rst) > 0
         detail = []
         for f in rst:
-            pb = os.path.join(opt, f)
-            same = os.path.exists(pb) and open(os.path.join(leg, f), "rb").read() == open(pb, "rb").read()
+            pa, pb = os.path.join(leg, f), os.path.join(opt, f)
+            same = os.path.exists(pb) and open(pa, "rb").read() == open(pb, "rb").read()
+            if same:
+                detail.append(f"{f} identical")
+            elif a.tol > 0 and os.path.exists(pb):
+                w = max_rel_diff(pa, pb)
+                same = max(w) <= a.tol
+                l = max(range(5), key=lambda i: w[i])
+                detail.append(f"{f} max rel. diff {w[l]:.1e} ({NAMES[l]})")
+            else:
+                detail.append(f"{f} DIFFERENT")
             ok &= same
-            detail.append(f"{f} {'identical' if same else 'DIFFERENT'}")
         if rc1 or rc2:
             detail.append(f"exit codes {rc1}/{rc2}, see {base}/*/log.txt")
         print(("PASS" if ok else "FAIL") + f"  legacy {t1:.0f} s, opt {t2:.0f} s  " + ", ".join(detail))
@@ -121,7 +163,8 @@ def main():
         if ok and not a.keep:
             shutil.rmtree(base, ignore_errors=True)
 
-    print(f"\n{sum(results)}/{len(results)} cases bitwise identical")
+    what = f"within {a.tol:g} of legacy" if a.tol > 0 else "bitwise identical"
+    print(f"\n{sum(results)}/{len(results)} cases {what}")
     sys.exit(0 if all(results) else 1)
 
 
