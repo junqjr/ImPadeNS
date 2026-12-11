@@ -17,10 +17,11 @@
 #     case of the README) run to its steady state with both, side by side on
 #     10 cores each; wall pressure, C_f, separation and reattachment compared;
 #     the sub-iteration corrections are logged (subiter_1.log);
-#  3. speed and memory: the 3-D case (640 x 128 x 64, 20 ranks), REPEAT runs
+#  3. speed and memory: the 3-D case (640 x 128 x 64, all ranks), REPEAT runs
 #     of each, interleaved, with peak memory per run.
 #
-# Submit from ImPadeNS/cases/degrez_sbli:
+# Submit from ImPadeNS/cases/degrez_sbli (machine settings: ../tools/site.sh;
+# on Jean Zay add  -A <project>@cpu --ntasks=40  to sbatch):
 #   sbatch validate_variant.sbatch                                  # IMPADENS_LHS_REUSE=1
 #   NEW_EXE=$PWD/flags_sweep/ipo/codigo NEW_ENV= sbatch validate_variant.sbatch
 #   REF_ENV="IMPADENS_LHS_REUSE=0" NEW_ENV="IMPADENS_LHS_REUSE=1" STEPS=40 REPEAT=3 sbatch ...
@@ -28,10 +29,6 @@
 # Results in validate/<name>/ (NAME, default from NEW_ENV / NEW_EXE).
 
 set -u
-module load intel-all/2025.2
-module load hdf5/gcc/13.2.0/1.12.1
-export OMP_NUM_THREADS=1
-export I_MPI_PIN=1
 export IMPADENS_XBATCH_ELEMS=${IMPADENS_XBATCH_ELEMS:-1}
 export IMPADENS_YCHUNK=${IMPADENS_YCHUNK:-32}
 export IMPADENS_SUBITER_LOG=1
@@ -39,6 +36,10 @@ export IMPADENS_SUBITER_LOG=1
 HERE=$SLURM_SUBMIT_DIR
 ROOT=$(cd "$HERE/../.." && pwd)
 export TOOLS=$ROOT/cases/tools
+. "$TOOLS/site.sh"
+PZ=4; PX=$((SLURM_NTASKS / PZ))     # 20 ranks: 5 x 4, 40 ranks: 10 x 4
+[ $((PX * PZ)) -eq $SLURM_NTASKS ] && [ $((640 % PX)) -eq 0 ] || { echo "ranks must be 4*px, px dividing 640"; exit 1; }
+setenv () { local kv; for kv in "$@"; do export "$kv"; done; }   # setenv VAR=value ...
 REF_EXE=${REF_EXE:-$ROOT/solver/rome/codigo}
 NEW_EXE=${NEW_EXE:-$ROOT/solver/rome/codigo}
 REF_ENV=${REF_ENV:-}
@@ -71,8 +72,8 @@ for v in ref new; do
     python3 "$HERE/make_degrez_case.py" -o "$d" --cfl 1.0 --time 20 --nout 20 --px 10 > /dev/null || exit 1
     mkdir -p "$d/output" "$d/2D"
 done
-(cd "$OUT/steady_ref" && env $REF_ENV I_MPI_PIN_PROCESSOR_LIST=0-9 mpirun -np 10 "$REF_EXE" > run_1.out 2>&1) &
-(cd "$OUT/steady_new" && env $NEW_ENV I_MPI_PIN_PROCESSOR_LIST=10-19 mpirun -np 10 "$NEW_EXE" > run_1.out 2>&1) &
+(cd "$OUT/steady_ref" && setenv $REF_ENV && launch_part 0 10 "$REF_EXE" > run_1.out 2>&1) &
+(cd "$OUT/steady_new" && setenv $NEW_ENV && launch_part 1 10 "$NEW_EXE" > run_1.out 2>&1) &
 wait
 for v in ref new; do
     echo "  -- $v"
@@ -99,17 +100,16 @@ for v in ref new; do
 done
 
 # ---- 3. speed and memory, 3-D case ----
-echo; echo "== 3. 3-D Degrez 640 x 128 x 64, 20 ranks, $STEPS steps, $REPEAT run(s) each ($(date +%T))"
-export I_MPI_PIN_DOMAIN=core
+echo; echo "== 3. 3-D Degrez 640 x 128 x 64, $SLURM_NTASKS ranks, $STEPS steps, $REPEAT run(s) each ($(date +%T))"
 for r in $(seq 1 $REPEAT); do
 for v in ref new; do
     d=$OUT/speed_${v}_$r
     rm -rf "$d"
     python3 "$HERE/make_degrez_case.py" -o "$d" --nx 640 --ny 128 --nz 64 --lz 0.2 \
-        --px 5 --pz 4 --steps "$STEPS" --nout 1 > /dev/null || exit 1
+        --px $PX --pz $PZ --steps "$STEPS" --nout 1 > /dev/null || exit 1
     mkdir -p "$d/output" "$d/2D"
     if [ $v = ref ]; then exe=$REF_EXE; ev=$REF_ENV; else exe=$NEW_EXE; ev=$NEW_ENV; fi
-    (cd "$d" && env $ev mpirun -np $SLURM_NTASKS python3 "$TOOLS/rusage_wrap.py" "$d/rusage" "$exe" \
+    (cd "$d" && setenv $ev && launch $SLURM_NTASKS python3 "$TOOLS/rusage_wrap.py" "$d/rusage" "$exe" \
         > run_1.out 2>&1)
 done
 done

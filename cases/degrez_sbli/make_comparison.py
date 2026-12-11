@@ -38,6 +38,7 @@ def main():
     ap.add_argument("--out", default=HERE)
     lvo.add_common_args(ap)
     a = ap.parse_args()
+    lvo.use_site(a)
 
     gen = os.path.join(HERE, "make_degrez_case.py")
     cmd = lambda d: [sys.executable, gen, "-o", d, "--nx", str(a.nx), "--ny", str(a.ny),

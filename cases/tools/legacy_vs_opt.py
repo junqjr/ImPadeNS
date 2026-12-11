@@ -15,6 +15,7 @@ import glob
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 
@@ -29,7 +30,7 @@ SBATCH = """#!/bin/bash
 #SBATCH --cpus-per-task=1
 #SBATCH --hint=nomultithread
 #SBATCH --time={time}
-{exclusive}
+{exclusive}{site_header}
 
 # {title} -- {what}
 # {summary}
@@ -37,19 +38,68 @@ echo "Running {title} ({what})"
 echo "Job ID: $SLURM_JOB_ID  User: $USER  Tasks: $SLURM_NTASKS  Host: $(hostname)"
 echo "Binary: $(readlink -f ./codigo)"
 
-module load intel-all/2025.2
+{site_setup}
+{env}
+date
+{launch}
+echo "Done"
+date
+"""
+
+# Machine settings of the generated run.sbatch (--site). The site is guessed
+# from the host name (or IMPADENS_SITE) when --site is not given.
+SITES = {
+    "calc08": dict(
+        header="",
+        setup="""module load intel-all/2025.2
 module load hdf5/gcc/13.2.0/1.12.1
 module list
 
 export OMP_NUM_THREADS=1
 export I_MPI_PIN=1                 # one rank per physical core
-export I_MPI_PIN_DOMAIN=core
-{env}
-date
-mpirun -np $SLURM_NTASKS ./codigo
-echo "Done"
-date
-"""
+export I_MPI_PIN_DOMAIN=core""",
+        launch="mpirun -n $SLURM_NTASKS ./codigo"),
+    "jeanzay": dict(
+        header="#SBATCH --account={account}\n{qos}{partition}",
+        setup="""cd ${{SLURM_SUBMIT_DIR}}
+module purge
+module load {modules}
+module list
+ulimit -S -s unlimited
+
+export OMP_NUM_THREADS=1""",
+        launch="srun -n $SLURM_NTASKS --cpu-bind=cores ./codigo"),
+}
+SITE = {"name": "calc08", "account": "", "qos": "", "partition": "",
+        "modules": "intel-oneapi-all/2023.1"}
+
+
+def default_site():
+    s = os.environ.get("IMPADENS_SITE")
+    if s:
+        return s
+    return "jeanzay" if socket.gethostname().startswith("jean-zay") else "calc08"
+
+
+def use_site(a):
+    """Take the site options of add_common_args (call after parse_args)."""
+    SITE.update(name=a.site, account=a.account or "", qos=a.qos or "",
+                partition=a.partition or "", modules=a.modules)
+    if a.site == "jeanzay" and not SITE["account"]:
+        proj = os.environ.get("IDRPROJ")
+        if not proj:
+            sys.exit("--site jeanzay needs --account (e.g. --account abc@cpu)")
+        SITE["account"] = proj + "@cpu"
+
+
+def site_parts():
+    st = SITES[SITE["name"]]
+    header = st["header"].format(
+        account=SITE["account"],
+        qos=f"#SBATCH --qos={SITE['qos']}\n" if SITE["qos"] else "",
+        partition=f"#SBATCH --partition={SITE['partition']}\n" if SITE["partition"] else "")
+    return ("\n" + header.rstrip("\n") if header else "",
+            st["setup"].format(modules=SITE["modules"]), st["launch"])
 
 SUBMIT_HEAD = """#!/bin/bash
 # Queue the runs one after the other (afterany: even if one fails): for each
@@ -120,6 +170,14 @@ def add_common_args(ap, time="04:00:00"):
                          "LU cache kept; 0: leave unset, solver default 65536)")
     ap.add_argument("--no-exclusive", action="store_true",
                     help="do not reserve the whole node (timings less reliable)")
+    site = default_site()
+    ap.add_argument("--site", choices=sorted(SITES), default=site,
+                    help=f"machine of the generated job scripts (default here: {site})")
+    ap.add_argument("--account", help="SLURM account (Jean Zay: e.g. abc@cpu; default $IDRPROJ@cpu)")
+    ap.add_argument("--qos", help="SLURM QoS (Jean Zay: qos_cpu-dev for runs of at most 2 h)")
+    ap.add_argument("--partition", help="SLURM partition (Jean Zay: default cpu_p1)")
+    ap.add_argument("--modules", default=SITE["modules"],
+                    help=f"modules loaded on Jean Zay (default {SITE['modules']})")
 
 
 def setup(name, title, gen_cmd, ntasks, npoints, out, time, exclusive, summary,
@@ -145,10 +203,12 @@ def setup(name, title, gen_cmd, ntasks, npoints, out, time, exclusive, summary,
         os.symlink(os.path.relpath(exe, d), link)
         if not os.path.exists(exe):
             print(f"  note: {tree}/rome/codigo is not built yet")
+        site_header, site_setup, launch = site_parts()
         with open(os.path.join(d, "run.sbatch"), "w") as f:
             f.write(SBATCH.format(job=job, ntasks=ntasks, time=time, what=what, title=title,
                                   summary=summary,
                                   exclusive="#SBATCH --exclusive" if exclusive else "",
+                                  site_header=site_header, site_setup=site_setup, launch=launch,
                                   env=XBATCH_ENV.format(xbatch=xbatch)
                                   if tree == "solver" and xbatch > 0 else ""))
     last = r.stdout.strip().splitlines()

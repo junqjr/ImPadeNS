@@ -117,7 +117,7 @@ def main():
                 'cd "$(dirname "$0")"\n')
         for px, pz, nx, ny, nz, name in cases:
             f.write(f'echo "== {name} ({px * pz} ranks)"\n'
-                    f'(cd {name} && $MPIRUN -np {px * pz} "$CODIGO" > log.txt 2>&1) '
+                    f'(cd {name} && $MPIRUN -n {px * pz} "$CODIGO" > log.txt 2>&1) '
                     f'|| echo "   failed, see {name}/log.txt"\n')
     os.chmod(run, os.stat(run).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     print(f"suite written to {out}/ ; run it with: CODIGO=/path/to/codigo {run}")

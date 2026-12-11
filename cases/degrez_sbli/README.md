@@ -71,6 +71,8 @@ python3 ../tools/compare_runs.py degrez_case degrez_case_opt    # time per step,
 
 All restart files were bitwise identical to legacy. From 16 lines upwards the times are within about 1% of each other, so the default of 32 is the middle of that plateau and keeps the work arrays small (~1.5 KB × 32 × ny per rank). `ychunk_sweep.sbatch` times a range of chunk sizes against the legacy solver on the 3-D case (`CHUNKS="8 16 32" STEPS=40 sbatch ychunk_sweep.sbatch`).
 
+**Other machines.** The test jobs of this folder run on calc-08 and on Jean Zay; see *Machines* in `../tools/README.md` (submit there with `sbatch -A <project>@cpu --ntasks=40 ...`).
+
 **Compiler flags.** `flags_sweep.sbatch` builds the optimised solver with several sets of flags, each in its own copy of `solver/rome` (`make opt OPTFLAGS=... VECFLAGS=... LINKFLAGS=...`, see the makefile). It checks each build against legacy with `bitwise_check.py --tol` and times it on the 3-D case against `base`, the default build. See `../tools/README.md` for how to read the differences of builds that are not bitwise identical.
 
 Variants:
