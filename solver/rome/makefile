@@ -78,19 +78,36 @@ VPATH = obj
 #=======================================================================
 # Targets and dependencies
 #
+# make does not track compiler flags: objects built with other flags would be
+# kept and linked with the new ones (VPATH = obj). Each build target records
+# its flags in obj/.flags and rebuilds everything when they differ.
+define flagcheck
+mkdir -p obj; echo '$(1) | $(LINKFLAGS)' > obj/.flags.new; \
+if cmp -s obj/.flags.new obj/.flags; then rm -f obj/.flags.new; \
+else echo "Compiler flags changed (or not recorded): rebuilding everything"; \
+rm -f obj/*.o *.mod *genmod.f90 *genmod.mod $(NAME); mv obj/.flags.new obj/.flags; fi
+endef
+
+DEBUG_FLAGS = -O0 -ftrapuv -gen-interfaces -warn interfaces -heap-arrays -debug all -g -traceback -check uninit -check format -check output_conversion $(FLAGS)
+OPT_FLAGS   = -heap-arrays $(OPTFLAGS) $(VECFLAGS) -align array64byte -fma -ftz -fomit-frame-pointer $(FLAGS)
+STATIC_FLAGS = -heap-arrays -static -O2  $(FLAGS)
+
 default:: opt
 all:: a.out
-debug ::	
-	@make all "FLAGS = -O0 -ftrapuv -gen-interfaces -warn interfaces -heap-arrays -debug all -g -traceback -check uninit -check format -check output_conversion $(FLAGS)"
-	
+debug ::
+	@$(call flagcheck,$(DEBUG_FLAGS))
+	@make all "FLAGS = $(DEBUG_FLAGS)"
+
 opt::
-	@make all "FLAGS =-heap-arrays $(OPTFLAGS) $(VECFLAGS) -align array64byte -fma -ftz -fomit-frame-pointer $(FLAGS)"
+	@$(call flagcheck,$(OPT_FLAGS))
+	@make all "FLAGS =$(OPT_FLAGS)"
 	#@make all "FLAGS =-heap-arrays -O2 -march=core-avx2 $(FLAGS)"
 	#@make all "FLAGS =-heap-arrays -xHost -O2 -fp-model precise -march=core-avx2 -align array64byte -fma -ftz -fomit-frame-pointer $(FLAGS)"
 	#@make all "FLAGS =-heap-arrays -O2 $(FLAGS)"
 	#@rm -rf *genmod.f90 *mod.mod
 static::
-	@make all "FLAGS =-heap-arrays -static -O2  $(FLAGS)"
+	@$(call flagcheck,$(STATIC_FLAGS))
+	@make all "FLAGS =$(STATIC_FLAGS)"
 clean::
 	clear; rm -rf obj a.out *.kmo *.mod *genmod.f90 *genmod.mod $(NAME)
 
