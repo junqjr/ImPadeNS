@@ -90,7 +90,8 @@ def run(d, exe, np_, mpirun, env):
     e.update(env)
     t0 = time.time()
     with open(os.path.join(d, "log.txt"), "w") as log:
-        r = subprocess.run(shlex.split(mpirun) + ["-np", str(np_), exe], cwd=d, env=e,
+        # -n: accepted by mpirun (Intel MPI, Open MPI) and srun
+        r = subprocess.run(shlex.split(mpirun) + ["-n", str(np_), exe], cwd=d, env=e,
                            stdout=log, stderr=subprocess.STDOUT)
     return r.returncode, time.time() - t0
 
@@ -104,7 +105,9 @@ def main():
     ap.add_argument("--np", type=int, default=4, help="MPI ranks (px = np/pz, px >= 4)")
     ap.add_argument("--pz", type=int, default=1, help="ranks in z for the 3-D cases (1 or >= 3)")
     ap.add_argument("--steps", type=int, default=6, help="time steps (restart files at steps/2 and steps)")
-    ap.add_argument("--mpirun", default="mpirun", help='launcher, e.g. "mpirun" or "srun"')
+    ap.add_argument("--mpirun", default=os.environ.get("IMPADENS_LAUNCHER", "mpirun"),
+                    help='launcher, e.g. "mpirun" or "srun" (default $IMPADENS_LAUNCHER, '
+                         'set by the site settings of the job scripts, or mpirun)')
     ap.add_argument("--opt-env", action="append", default=[], metavar="KEY=VAL",
                     help="environment of the optimised run (repeatable)")
     ap.add_argument("--workdir", default=os.path.join(HERE, "bitwise_runs"))

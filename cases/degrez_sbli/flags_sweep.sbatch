@@ -10,7 +10,7 @@
 # Compiler-flag variants of the optimised solver: each variant is built in its
 # own copy of solver/rome, checked against legacy on the small cases of
 # bitwise_check.py (largest relative difference per conserved variable), and
-# timed on the 3-D Degrez case (640 x 128 x 64, px = 5, pz = 4). The variant
+# timed on the 3-D Degrez case (640 x 128 x 64, pz = 4, px = ranks/4). The variant
 # "base" is the default build of the makefile (AVX2, bitwise identical to
 # legacy) and is the timing reference; avx512 and zmmlow are AVX-512 builds.
 #
@@ -18,22 +18,23 @@
 #   sbatch flags_sweep.sbatch
 #   VARIANTS="base o3 o3fast" STEPS=40 sbatch flags_sweep.sbatch
 #   REPEAT=2 sbatch flags_sweep.sbatch
+# Machine settings (modules, MPI launcher, make arguments): ../tools/site.sh.
+# On Jean Zay (one 40-core node):
+#   REPEAT=2 sbatch -A <project>@cpu --ntasks=40 flags_sweep.sbatch
 #
 # Results: flags_sweep/<variant>/{build.log, tol.txt}, flags_sweep/run_<variant>/
 # and the summary at the end of this job's output.
 
 set -u
-module load intel-all/2025.2
-module load hdf5/gcc/13.2.0/1.12.1
-export OMP_NUM_THREADS=1
-export I_MPI_PIN=1
-export I_MPI_PIN_DOMAIN=core
 export IMPADENS_XBATCH_ELEMS=${IMPADENS_XBATCH_ELEMS:-1}
 export IMPADENS_YCHUNK=${IMPADENS_YCHUNK:-32}
 
 HERE=$SLURM_SUBMIT_DIR
 ROOT=$(cd "$HERE/../.." && pwd)
 export TOOLS=$ROOT/cases/tools
+. "$TOOLS/site.sh"
+PZ=4; PX=$((SLURM_NTASKS / PZ))     # 20 ranks: 5 x 4, 40 ranks: 10 x 4
+[ $((PX * PZ)) -eq $SLURM_NTASKS ] && [ $((640 % PX)) -eq 0 ] || { echo "ranks must be 4*px, px dividing 640"; exit 1; }
 STEPS=${STEPS:-30}
 TOL=${TOL:-1e-8}
 OUT=$HERE/flags_sweep
@@ -63,7 +64,7 @@ for name in $VARIANTS; do
     B=$OUT/$name
     rm -rf "$B"; mkdir -p "$B"
     cp "$ROOT"/solver/rome/*.f90 "$ROOT"/solver/rome/makefile "$B"/
-    (cd "$B" && make opt CGNS_DIR="$ROOT/libs/cgns-intel" \
+    (cd "$B" && make opt CGNS_DIR="${CGNS_DIR:-$ROOT/libs/cgns-intel}" "${MAKE_SITE_ARGS[@]}" \
         OPTFLAGS="$(field "$v" 2)" VECFLAGS="$(field "$v" 3)" LINKFLAGS="$(field "$v" 4)" \
         > build.log 2>&1) &
 done
@@ -90,10 +91,10 @@ for name in $VARIANTS; do
     d=$OUT/run_$name; [ $r -gt 1 ] && d=${d}_$r
     rm -rf "$d"
     python3 "$HERE/make_degrez_case.py" -o "$d" --nx 640 --ny 128 --nz 64 --lz 0.2 \
-        --px 5 --pz 4 --steps "$STEPS" --nout 1 > /dev/null || exit 1
+        --px $PX --pz $PZ --steps "$STEPS" --nout 1 > /dev/null || exit 1
     mkdir -p "$d/output" "$d/2D"
     echo "  $name run $r ($(date +%T))"
-    (cd "$d" && mpirun -np $SLURM_NTASKS "$OUT/$name/codigo" > run_1.out 2>&1)
+    (cd "$d" && launch $SLURM_NTASKS "$OUT/$name/codigo" > run_1.out 2>&1)
 done
 done
 

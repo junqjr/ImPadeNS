@@ -16,6 +16,10 @@ F90FILES = data.f90 main.f90 mpi_setup.f90 initialize.f90 body_force.f90 xops.mp
 CGNS_DIR ?= $(abspath $(CURDIR)/../../libs/cgns-intel)
 HDF5_DIR ?= /opt/hdf5/gcc/13.2.0/1.12.1
 
+# MPI Fortran compiler wrapper (ifx). Older Intel MPI versions have no mpiifx:
+#     make MPIF90="mpiifort -fc=ifx"
+MPIF90 ?= mpiifx
+
 # Vector instruction set: AVX-512 by default; AVX2 for older CPUs with
 #     make VECFLAGS=-march=core-avx2
 VECFLAGS ?= -xCORE-AVX512 -qopt-zmm-usage=high
@@ -49,12 +53,12 @@ OFILES = $(F90FILES:.f90=.o) $(F77FILES:.f=.o) $(CFILES:.c=.o)
 
 #NEW CLUSTER
 #F90 = mpiifort $(ARCH)
-F90 = mpiifx $(ARCH)
+F90 = $(MPIF90) $(ARCH)
 F77 = mpif77 $(ARCH)
 CC  = mpicc $(ARCH)
 #HAMADA #CC  = mpicc $(ARCH)
 #LD  = mpiifort $(ARCH)
-LD  = mpiifx $(ARCH)
+LD  = $(MPIF90) $(ARCH)
  
 
 VPATH = obj

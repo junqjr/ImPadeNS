@@ -48,6 +48,7 @@ def main():
     ap.add_argument("--out", default=HERE)
     lvo.add_common_args(ap)
     a = ap.parse_args()
+    lvo.use_site(a)
 
     gen = os.path.join(HERE, "make_naca0012_overset.py")
     npts = a.nxo * a.ny * a.nzo + a.nxh * a.ny * (a.nzo // 2)

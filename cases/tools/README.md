@@ -50,3 +50,36 @@ The cases react very differently to round-off. In a local test with gfortran, a 
 - 4e-6 on the cylinder.
 
 So use the Degrez cases as a strict test (they must stay at round-off level). For NACA and the cylinder, compare against the level that a pure round-off change produces, such as the `o3` variant of `flags_sweep.sbatch`, and validate a new build on physical quantities from longer runs.
+
+## Machines: calc-08 and Jean Zay (`site.sh`)
+
+The test jobs (`bitwise_check.sbatch` here, and `flags_sweep.sbatch`, `ychunk_sweep.sbatch` and `validate_variant.sbatch` in `../degrez_sbli/`) take their machine settings from `site.sh`. The site is `IMPADENS_SITE` (`calc08` or `jeanzay`) when that variable is set; otherwise it is guessed from the host the job was submitted from.
+
+The settings of each site are in `sites/<site>.sh`: the modules, the MPI launcher (`mpirun` on calc-08, `srun` on Jean Zay) and the extra `make` arguments. The 3-D test case uses all the ranks of the job, with pz = 4 and px = ranks/4: 5 × 4 on 20 cores, 10 × 4 on a 40-core Jean Zay node.
+
+The comparison generators (`make_comparison.py` of each case) take `--site jeanzay --account <project>@cpu [--qos qos_cpu-dev] [--partition cpu_p1]`. On Jean Zay they write `#SBATCH --account`, load the modules after `module purge` and run `srun`. Without `--account`, they use `$IDRPROJ@cpu`.
+
+### First time on Jean Zay
+
+1. **Compiler and HDF5.** Load the compiler, an HDF5 module (for CGNS) and Python with numpy. Find the module names with `module avail hdf5 python`. The default list is `intel-oneapi-all/2023.1 python`, set in `sites/jeanzay.sh`; to use other modules, export `JZ_MODULES` before `sbatch`, or edit the file.
+2. **CGNS.** Build it once, with the same compiler, into `libs/cgns-intel`:
+   ```bash
+   module purge; module load intel-oneapi-all/2023.1 cmake <hdf5 module>
+   HDF5_DIR=$HDF5_ROOT bash solver/build_cgns.sh     # or HDF5_DIR=/path/to/hdf5
+   ```
+   If GitHub cannot be reached, download the CGNS source elsewhere and pass it with `CGNS_SRC=`.
+3. **Both solvers.** Older Intel MPI versions have no `mpiifx`, hence the `MPIF90` argument:
+   ```bash
+   make -C solver/rome        MPIF90="mpiifort -fc=ifx" HDF5_DIR=$HDF5_ROOT
+   make -C solver_legacy/rome MPIF90="mpiifort -fc=ifx" HDF5_DIR=$HDF5_ROOT
+   ```
+4. **Paths for the jobs.** Export `HDF5_DIR` (and `CGNS_DIR` if it is not `libs/cgns-intel`) before `sbatch`, so that the jobs that build their own copies (`flags_sweep.sbatch`) find the libraries.
+5. **Tests.** On one 40-core node:
+   ```bash
+   cd cases/tools
+   sbatch -A <project>@cpu --qos=qos_cpu-dev bitwise_check.sbatch          # bitwise identity, this compiler
+   cd ../degrez_sbli
+   CHUNKS=32 sbatch -A <project>@cpu --ntasks=40 --qos=qos_cpu-dev ychunk_sweep.sbatch   # legacy vs optimised
+   REPEAT=2 sbatch -A <project>@cpu --ntasks=40 flags_sweep.sbatch                       # compiler flags
+   ```
+   Runs of at most 2 h can use `--qos=qos_cpu-dev`, which usually starts sooner.
