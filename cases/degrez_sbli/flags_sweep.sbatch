@@ -17,6 +17,7 @@
 # Submit from ImPadeNS/cases/degrez_sbli:
 #   sbatch flags_sweep.sbatch
 #   VARIANTS="base o3fast" STEPS=40 sbatch flags_sweep.sbatch
+#   VARIANTS="base avx2 zmmlow avx2fast avx2ipo" REPEAT=2 sbatch flags_sweep.sbatch
 #
 # Results: flags_sweep/<variant>/{build.log, tol.txt}, flags_sweep/run_<variant>/
 # and the summary at the end of this job's output.
@@ -32,7 +33,7 @@ export IMPADENS_YCHUNK=${IMPADENS_YCHUNK:-32}
 
 HERE=$SLURM_SUBMIT_DIR
 ROOT=$(cd "$HERE/../.." && pwd)
-TOOLS=$ROOT/cases/tools
+export TOOLS=$ROOT/cases/tools
 STEPS=${STEPS:-30}
 TOL=${TOL:-1e-8}
 OUT=$HERE/flags_sweep
@@ -47,8 +48,12 @@ ALL_VARIANTS=(
   "o3fast | -O3 -fp-model fast=1          | $AVX512           | "
   "ipo    | -O3 -fp-model fast=1 -ipo     | $AVX512           | -ipo -O3 -fp-model fast=1 $AVX512 -fma -ftz"
   "avx2   | -O2 -fp-model precise         | -march=core-avx2  | "
+  "zmmlow | -O2 -fp-model precise         | -xCORE-AVX512 -qopt-zmm-usage=low | "
+  "avx2fast | -O2 -fp-model fast=1        | -march=core-avx2  | "
+  "avx2ipo  | -O3 -fp-model fast=1 -ipo   | -march=core-avx2  | -ipo -O3 -fp-model fast=1 -march=core-avx2 -fma -ftz"
 )
 VARIANTS=${VARIANTS:-"base o3 fast o3fast ipo avx2"}
+REPEAT=${REPEAT:-1}     # timing runs per variant, interleaved (base avx2 base avx2 ...)
 
 field () { echo "$1" | cut -d'|' -f"$2" | sed 's/^ *//; s/ *$//'; }
 lookup () { for v in "${ALL_VARIANTS[@]}"; do [ "$(field "$v" 1)" = "$1" ] && echo "$v"; done; }
@@ -80,24 +85,47 @@ for name in $VARIANTS; do
 done
 
 # ---- timing on the 3-D Degrez case ----
-echo; echo "== timing, $STEPS steps"
+echo; echo "== timing, $STEPS steps, $REPEAT run(s) per variant"
+for r in $(seq 1 $REPEAT); do
 for name in $VARIANTS; do
     [ -x "$OUT/$name/codigo" ] || continue
-    d=$OUT/run_$name
+    d=$OUT/run_$name; [ $r -gt 1 ] && d=${d}_$r
     rm -rf "$d"
     python3 "$HERE/make_degrez_case.py" -o "$d" --nx 640 --ny 128 --nz 64 --lz 0.2 \
         --px 5 --pz 4 --steps "$STEPS" --nout 1 > /dev/null || exit 1
     mkdir -p "$d/output" "$d/2D"
-    echo "  $name ($(date +%T))"
+    echo "  $name run $r ($(date +%T))"
     (cd "$d" && mpirun -np $SLURM_NTASKS "$OUT/$name/codigo" > run_1.out 2>&1)
 done
+done
 
-echo; echo "== summary (reference: base)"
+echo; echo "== summary"
+python3 - "$OUT" "$REPEAT" $VARIANTS <<'PY'
+import os, sys
+sys.path.insert(0, os.path.join(os.environ["TOOLS"]))
+from runlog import parse_log
+out, rep, names = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
+t = {}
+for n in names:
+    v = []
+    for r in range(1, rep + 1):
+        d = os.path.join(out, "run_" + n + ("" if r == 1 else f"_{r}"))
+        lg = os.path.join(d, "run_1.out")
+        ps = parse_log(lg, 3)[0] if os.path.exists(lg) else None
+        if ps:
+            v.append(ps)
+    if v:
+        t[n] = v
+ref = sum(t["base"]) / len(t["base"]) if "base" in t else None
+print(f"  {'variant':10s} {'s/step (each run)':30s} {'mean':>7s}  vs base")
+for n, v in t.items():
+    m = sum(v) / len(v)
+    print(f"  {n:10s} {' '.join(f'{x:.3f}' for x in v):30s} {m:7.3f}  " + (f"{ref/m:.3f}x" if ref else ""))
+PY
+echo; echo "== restart files of the first runs vs base"
 for name in $VARIANTS; do
     [ "$name" = base ] && continue
     [ -d "$OUT/run_$name" ] || continue
-    echo "-- $name"
-    python3 "$TOOLS/compare_runs.py" "$OUT/run_base" "$OUT/run_$name" \
-        | grep -E "s/step|speed-up per|rstfile"
+    echo "  $name: $(python3 "$TOOLS/compare_runs.py" "$OUT/run_base" "$OUT/run_$name" | grep rstfile | sed 's/^ *//')"
 done
 date

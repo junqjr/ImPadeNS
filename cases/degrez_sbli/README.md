@@ -74,9 +74,24 @@ All restart files were bitwise identical to legacy. From 16 lines upwards the ti
 **Compiler flags.** `flags_sweep.sbatch` builds the optimised solver with several sets of flags, each in its own copy of `solver/rome` (`make opt OPTFLAGS=... VECFLAGS=... LINKFLAGS=...`, see the makefile). It checks each build against legacy with `bitwise_check.py --tol` and times it on the 3-D case against the default build (`base`, bitwise identical to legacy). Variants: `base` (`-O2 -fp-model precise`, AVX-512), `o3` (`-O3`), `fast` (`-fp-model fast=1`), `o3fast`, `ipo` (`-O3 -fp-model fast=1 -ipo`) and `avx2` (`-march=core-avx2`, the instruction set of Irene's AMD Rome nodes). Only the default build is bitwise identical to legacy; see `../tools/README.md` for how to read the differences of the others.
 
 ```bash
-sbatch flags_sweep.sbatch                          # all variants, 30 steps
-VARIANTS="base o3fast" STEPS=40 sbatch flags_sweep.sbatch
+sbatch flags_sweep.sbatch                          # first six variants, 30 steps
+VARIANTS="base avx2 zmmlow avx2fast avx2ipo" REPEAT=2 sbatch flags_sweep.sbatch
 ```
+
+`REPEAT=n` times each variant n times, interleaved, and the summary gives every time and the mean. Extra variants: `zmmlow` (AVX-512 instructions on 256-bit registers, `-qopt-zmm-usage=low`), `avx2fast` and `avx2ipo`.
+
+First sweep on calc-08 (20 ranks, ifx 2025.2, one run of 30 steps each):
+
+| Variant | s/step | vs `base` | Difference to legacy |
+|---|---|---|---|
+| `base` | 4.80 | 1 | bitwise identical |
+| `o3` | 4.76 | 1.01 | bitwise identical |
+| `fast` | 4.64 | 1.03 | 4e-14 on the Degrez cases |
+| `o3fast` | 4.72 | 1.02 | 4e-14 |
+| `ipo` | 4.64 | 1.03 | 4e-14 |
+| `avx2` | 4.49 | 1.07 | bitwise identical |
+
+AVX2 is faster than AVX-512 on this Xeon, most likely because heavy use of 512-bit registers lowers the core clock, and with `-fp-model precise` the vector width does not change the results.
 
 **Profiling.** `profile_vtune.sbatch` runs VTune hotspots on rank 0 for both solvers on the same 3-D case, and writes `hotspots_*.csv` and `summary_*.txt`. VTune needs `kernel.yama.ptrace_scope = 0` while it runs (`sudo sysctl -w kernel.yama.ptrace_scope=0`, set it back to 1 afterwards). Keep `kernel.perf_event_paranoid` at its Ubuntu default of 4 so that VTune uses software sampling. With 1, VTune 2025.2 tried hardware sampling on this CPU and failed with a `pmu-type` error. For a call tree: `vtune -report top-down -r prof_legacy/vt_legacy.* -format csv > topdown_legacy.csv`.
 
