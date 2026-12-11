@@ -108,6 +108,28 @@ Why AVX2 is the default:
 
 The fast floating-point model and `-ipo` add only 2.2 % more and give up bitwise identity, so they remain an option (the command is in the makefile).
 
+**Reuse of the implicit operator (`IMPADENS_LHS_REUSE`).** Each BDF2 step does 3 sub-iterations. By default each one rebuilds the implicit operator from the current state and factorizes it, as in legacy. With `IMPADENS_LHS_REUSE=1`, sub-iterations 2 and 3 reuse what the first one built from the state at the start of the step: the eigenvector transforms, the x and z sweeps, and the assembled and factorized block-pentadiagonal y matrices. The right-hand side and the wall and inflow boundary residuals are still recomputed from the current state. See `solver/rome/lhsreuse.f90`.
+
+- **Results:** different from the default solver. With a fixed number of sub-iterations the iterates differ, so this option is off by default.
+- **Memory:** about 1 KB more per grid point (the factorized y matrices, 125 numbers per point, plus the operator state).
+- **Test mode `IMPADENS_LHS_REUSE=2`:** uses the same storage and the split factorization and solve (`penta1bc_split.f90`, generated from `penta1bc.f90` by `split_penta.py`), but rebuilds every sub-iteration. It must be bitwise identical to legacy.
+- **Sub-iteration log:** `IMPADENS_SUBITER_LOG=1` makes rank 0 write `subiter_<grid>.log` with max|Δq| per conserved variable for every sub-iteration. Use it to compare how the sub-iterations converge with different options.
+
+Local test with gfortran on 4 ranks (3-D case 320 × 128 × 32, 10 steps):
+- speed: 1.09× faster per step;
+- sub-iteration corrections: the same as the default solver's to 3–4 digits (ρu: 1.6·10⁻⁴ → 9·10⁻⁶ → 3·10⁻⁶ in both);
+- difference to the default solver after 10 steps: 4·10⁻⁶. That's below the size of the last correction, which the default solver also leaves unconverged.
+
+**Validating a variant.** `validate_variant.sbatch` compares a variant that is not bitwise identical (`NEW_ENV`, `NEW_EXE`) with the reference build. It does three things:
+1. checks the variant against legacy on the small cases;
+2. runs the 2-D case of *Results* (320 × 128, CFL 1, t = 20) to steady state with both, side by side on 10 cores each, and compares wall pressure, C_f, separation, reattachment and the sub-iteration logs;
+3. times the 3-D case, with peak memory.
+
+```bash
+sbatch validate_variant.sbatch                                            # IMPADENS_LHS_REUSE=1 vs default
+NEW_EXE=$PWD/flags_sweep/ipo/codigo NEW_ENV= sbatch validate_variant.sbatch   # a compiler-flag variant
+```
+
 **Profiling.** `profile_vtune.sbatch` runs VTune hotspots on rank 0 for both solvers on the same 3-D case, and writes `hotspots_*.csv` and `summary_*.txt`. VTune needs `kernel.yama.ptrace_scope = 0` while it runs (`sudo sysctl -w kernel.yama.ptrace_scope=0`, set it back to 1 afterwards). Keep `kernel.perf_event_paranoid` at its Ubuntu default of 4 so that VTune uses software sampling. With 1, VTune 2025.2 tried hardware sampling on this CPU and failed with a `pmu-type` error. For a call tree: `vtune -report top-down -r prof_legacy/vt_legacy.* -format csv > topdown_legacy.csv`.
 
 ## Scaling studies

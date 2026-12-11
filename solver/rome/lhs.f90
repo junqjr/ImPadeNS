@@ -16,6 +16,7 @@ subroutine implicitsolve(ig, n1, n2, n3, q, dq, muArt_b, dtime, beta, dxyz, &
     use refsandpar_mod
     use constants_mod
     use runmode_mod
+    use lhsreuse_mod
     implicit none
 
     integer                     :: ig, n1, n2, n3
@@ -51,6 +52,7 @@ subroutine implicitsolve(ig, n1, n2, n3, q, dq, muArt_b, dtime, beta, dxyz, &
 
     integer                     :: i, j, k, l, m, info
     real                        :: fac
+    logical                     :: reuse, store
 
 
 
@@ -64,6 +66,16 @@ subroutine implicitsolve(ig, n1, n2, n3, q, dq, muArt_b, dtime, beta, dxyz, &
 
     ! Find the primitive variables
     call eval_primvars(n1, n2, n3, q, p, T, uvw, gamma, g_11(:,:), g_22(:,:), g_12(:,:), g_33, ig)
+
+    ! Reuse of the operator of the first sub-iteration (lhsreuse.f90): with
+    ! reuse, the state below is only needed for the supersonic-inflow
+    ! residual; the operator uses the stored state.
+    lhs_ig = ig
+    reuse  = lhs_reuse_mode() == 1 .and. lhs_reuse_now
+    store  = lhs_reuse_mode() > 0 .and. .not. reuse
+    if (lhs_reuse_mode() > 0) call lhs_grid(ig)
+
+    if (.not. reuse .or. xbc(1) == 200) then
 
     ! Interoplate velocity field in the three directions
     call velint(n1, n2, n3, uvw, uvwint, ig)
@@ -90,6 +102,17 @@ subroutine implicitsolve(ig, n1, n2, n3, q, dq, muArt_b, dtime, beta, dxyz, &
     enddo
     enddo
     enddo
+
+    if (store) then
+        lhs_st(ig)%rho   = rho
+        lhs_st(ig)%c     = c
+        lhs_st(ig)%q2    = q2
+        lhs_st(ig)%vcont = vcont
+    endif
+
+    endif
+
+    if (reuse .and. xbc(1) /= 200) call use_stored_state()
 
     ! Now calculate the values of the conserved variables and their derivatives
     ! at the boundary.  These are needed for enforcing the boundary coniditions
@@ -153,6 +176,9 @@ subroutine implicitsolve(ig, n1, n2, n3, q, dq, muArt_b, dtime, beta, dxyz, &
     enddo
     enddo
 
+    ! The viscous coefficients only enter the y matrices, which are reused
+    if (.not. reuse) then
+
     ! Calculate the coefficient of the viscous Jacobian (J mu g^22/Re),2 = J g^22 \partial{mu/Re}/\partial{x^2}
     !tmp1 = Reinv*((gamma-1.d0)*T)**mu_const ! Power law
     tmp1 = Reinv*((((gamma - 1.0d0)*T)**(3.0d0/2.0d0))*((1.0d0 + mu_const)/((gamma - 1.0d0)*T + mu_const)))   ! Sutherland's Law
@@ -177,6 +203,8 @@ subroutine implicitsolve(ig, n1, n2, n3, q, dq, muArt_b, dtime, beta, dxyz, &
     enddo
 
 
+    endif
+
     allocate(rhs(n1,n2,n3,5))
     rhs = dq(:,1:n2,:,:)
 
@@ -197,6 +225,8 @@ subroutine implicitsolve(ig, n1, n2, n3, q, dq, muArt_b, dtime, beta, dxyz, &
        enddo
        enddo
 
+       ! the residual above uses the current state, the transform the operator's
+       if (reuse) call use_stored_state()
        call Txinv_transform(1, n2, n3, qintmp, rho(1,:,:), vcont(1,:,:,:), c(1,:,:), &
                             q2(1,:,:), g_11(1,:), g_22(1,:), g_33)
 
@@ -259,6 +289,17 @@ subroutine implicitsolve(ig, n1, n2, n3, q, dq, muArt_b, dtime, beta, dxyz, &
     deallocate(p, T, uvw, uvwint)
 
 return
+
+contains
+
+    !> Operator state of the first sub-iteration (IMPADENS_LHS_REUSE=1)
+    subroutine use_stored_state()
+        rho   = lhs_st(ig)%rho
+        c     = lhs_st(ig)%c
+        q2    = lhs_st(ig)%q2
+        vcont = lhs_st(ig)%vcont
+    end subroutine use_stored_state
+
 end subroutine implicitsolve
 
 
@@ -907,6 +948,7 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
 ! nb: environment variable IMPADENS_YCHUNK (lines per chunk, default 32;
 ! nb >= n1 gives one chunk per k-plane).
 ! ---------------------------------------------------------------------------
+    use lhsreuse_mod
     implicit none
     integer                     :: n1, n2, n3
     integer, dimension(2)       :: ibc
@@ -925,6 +967,7 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
     real, allocatable, save     :: pmat(:), bvec(:), pmult(:), pfact(:), Jac_y(:), R(:), Jac_x(:)
     integer, save               :: nb = 0, nalloc = -1
     integer                     :: i0, i1, k, ln, st, nbuf
+    integer                     :: job, ichunk, nchunk
     character(len=32)           :: val
 
     if (nb == 0) then
@@ -943,13 +986,39 @@ subroutine yADIsweep(n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_1
         nalloc = nbuf*n2
     endif
 
+    ! job 0: assemble and solve each chunk with penta1bc (default);
+    ! job 1: assemble, factorize into the store of the grid block, solve;
+    ! job 2: solve with the stored factorization (IMPADENS_LHS_REUSE, lhsreuse.f90)
+    job = 0
+    if (lhs_reuse_mode() > 0) then
+        job = 1
+        if (lhs_reuse_mode() == 1 .and. lhs_reuse_now) job = 2
+        nchunk = n3*((n1 + nbuf - 1)/nbuf)
+        if (lhs_st(lhs_ig)%nchunk /= nchunk .or. lhs_st(lhs_ig)%nper /= nbuf*n2*125) then
+            if (allocated(lhs_st(lhs_ig)%pmat)) deallocate(lhs_st(lhs_ig)%pmat)
+            allocate(lhs_st(lhs_ig)%pmat(nbuf*n2*125, nchunk))
+            lhs_st(lhs_ig)%nchunk = nchunk
+            lhs_st(lhs_ig)%nper   = nbuf*n2*125
+            job = 1      ! nothing stored yet for this layout
+        endif
+    endif
+
+    ichunk = 0
     do k = 1, n3
         do i0 = 1, n1, nbuf
             i1 = min(n1, i0 + nbuf - 1)
-            call yADIsweep_lines(i0, i1, k, n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, &
-                                 g_11, g_22, g_33, Jac, c111, c112, c122, c211, c212, c222, visc1, visc2, &
-                                 visc1_b, visc2_b, ibc, bcrhs, beta, dy, pmat, bvec, pmult, pfact, &
-                                 Jac_y, R, Jac_x)
+            ichunk = ichunk + 1
+            if (job == 0) then
+                call yADIsweep_lines(i0, i1, k, n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, &
+                                     g_11, g_22, g_33, Jac, c111, c112, c122, c211, c212, c222, visc1, visc2, &
+                                     visc1_b, visc2_b, ibc, bcrhs, beta, dy, pmat, bvec, pmult, pfact, &
+                                     Jac_y, R, Jac_x, job)
+            else
+                call yADIsweep_lines(i0, i1, k, n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, &
+                                     g_11, g_22, g_33, Jac, c111, c112, c122, c211, c212, c222, visc1, visc2, &
+                                     visc1_b, visc2_b, ibc, bcrhs, beta, dy, lhs_st(lhs_ig)%pmat(:,ichunk), &
+                                     bvec, pmult, pfact, Jac_y, R, Jac_x, job)
+            endif
         enddo
     enddo
 
@@ -960,7 +1029,7 @@ end subroutine yADIsweep
 
 subroutine yADIsweep_lines(i0, i1, kc, n1, n2, n3, rhs, rho, T, vcont, vcov, c, qsq, g11, g22, g_11, g_22, &
                      g_33, Jac, c111, c112, c122, c211, c212, c222, visc1, visc2, visc1_b, visc2_b, ibc, bcrhs, &
-                     beta, dy, pmat, bvec, pmult, pfact, Jac_y, R, Jac_x)
+                     beta, dy, pmat, bvec, pmult, pfact, Jac_y, R, Jac_x, job)
 ! ---------------------------------------------------------------------------
 ! The y-sweep of yADIsweep restricted to the grid lines i = i0..i1 of the
 ! k-plane kc. The statements are those of the original routine: the work
@@ -1001,6 +1070,7 @@ subroutine yADIsweep_lines(i0, i1, kc, n1, n2, n3, rhs, rho, T, vcont, vcov, c, 
     ! Need x-Jacobian for the source terms
     real, dimension(i0:i1,kc:kc,n2,5)     :: Jac_x
 
+    integer                     :: job   ! 0: penta1bc, 1: factor + solve, 2: solve only (see yADIsweep)
     real                        :: lhsalfa, lhsp, lhsq
     real                        :: beta, dy, fac, fac1
     real                        :: coef1, coef2, coef3, coef4, coef5
@@ -1008,6 +1078,9 @@ subroutine yADIsweep_lines(i0, i1, kc, n1, n2, n3, rhs, rho, T, vcont, vcov, c, 
     integer                     :: i, j, k, l, m, info
 
 
+
+    ! With job 2 the matrices of this chunk are already assembled and factorized
+    if (job /= 2) then
 
     ! Jac_y and R are not reset as a whole: the entries that the formulas
     ! below leave at zero are set to zero explicitly in the same loops, so
@@ -1365,6 +1438,8 @@ subroutine yADIsweep_lines(i0, i1, kc, n1, n2, n3, rhs, rho, T, vcont, vcov, c, 
     enddo
 
 
+    endif   ! job /= 2
+
     ! Now evaluate the RHS
 
     do l=1,5
@@ -1407,6 +1482,8 @@ subroutine yADIsweep_lines(i0, i1, kc, n1, n2, n3, rhs, rho, T, vcont, vcov, c, 
     ! points - Need to apply the boundary conditions at the bottom and
     ! top boundaries
     ! ---------------------------------------------------------------------
+
+    if (job /= 2) then
 
     if (ibc(1)==0) then
        if(eqn_mode=='NavierStokes') then
@@ -1516,9 +1593,61 @@ subroutine yADIsweep_lines(i0, i1, kc, n1, n2, n3, rhs, rho, T, vcont, vcov, c, 
            enddo
        enddo
     endif
+    else
+       ! job 2: right-hand side of the boundary rows only (the same values as
+       ! the assignments above; the matrix rows are stored)
+       if (ibc(1)==0) then
+          if(eqn_mode=='NavierStokes') then
+             do l=2,4
+                 do k=kc,kc
+                 do i=i0,i1
+                     bvec(i,k,1,l) = -bcrhs(i,k,l,1)
+                 enddo
+                 enddo
+             enddo
+          endif
+          if(eqn_mode=='Euler') then
+             do k=kc,kc
+             do i=i0,i1
+                 bvec(i,k,1,3) = -bcrhs(i,k,3,1)
+             enddo
+             enddo
+          endif
+          if(wallBC == 'isothermal') then
+             do k=kc,kc
+             do i=i0,i1
+                 bvec(i,k,1,5) = Twall - bcrhs(i,k,5,1)
+             enddo
+             enddo
+          elseif(wallBC == 'adiabatic') then
+             do k=kc,kc
+             do i=i0,i1
+                 bvec(i,k,1,5) = -dy*bcrhs(i,k,5,1)
+             enddo
+             enddo
+          endif
+       endif
+       if (ibc(2)==0) then
+          do l=2,4
+              do k=kc,kc
+              do i=i0,i1
+                  bvec(i,k,n2,l) = -bcrhs(i,k,l,1)
+              enddo
+              enddo
+          enddo
+       endif
+    endif   ! job /= 2
 
     ! Solve the block pentadiagonal systems
-    call penta1bc(i1-i0+1, n2, 5, pmat, bvec, pmult, pfact)
+    select case (job)
+    case (0)
+        call penta1bc(i1-i0+1, n2, 5, pmat, bvec, pmult, pfact)
+    case (1)
+        call penta1bc_factor(i1-i0+1, n2, 5, pmat, bvec, pmult, pfact)
+        call penta1bc_solve(i1-i0+1, n2, 5, pmat, bvec, pmult, pfact)
+    case default
+        call penta1bc_solve(i1-i0+1, n2, 5, pmat, bvec, pmult, pfact)
+    end select
 
 
 
