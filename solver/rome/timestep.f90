@@ -648,6 +648,7 @@ subroutine imp_341(iter, ig, n1, n2, n3, dti, foundNaN)
     use mpidefs_mod, only: px, pz
     use griddefs_mod, only: grids
 
+    use lhsreuse_mod
     implicit none
     integer           :: iter, ig, n1, n2, n3, irank, foundNaN
     real              :: dti, fac
@@ -793,6 +794,8 @@ subroutine imp_341(iter, ig, n1, n2, n3, dti, foundNaN)
         call zint(n1, n2, n3, dq(:,:,:,4), tmp1, 'R', ig, MPI_Z_COMM)
         dq(:,:,:,4) = tmp1(:,:,:)
 
+        ! sub-iterations 2..nimp may reuse the implicit operator of the first (lhsreuse.f90)
+        lhs_reuse_now = iimp > 1
         call implicitsolve(ig, n1, n2, n3, q, dq, shockvars(ig)%muArt_b, dti, fac, grids(ig)%ds,  &
                          grids(ig)%g11(:,:,1),  grids(ig)%g22(:,:,1),  grids(ig)%g12(:,:,1),  grids(ig)%g33, &
                          grids(ig)%g_11(:,:,1), grids(ig)%g_22(:,:,1), grids(ig)%g_12(:,:,1), grids(ig)%g_33, &
@@ -812,6 +815,10 @@ subroutine imp_341(iter, ig, n1, n2, n3, dti, foundNaN)
 
 
         q = q + dq
+
+        ! Optional log of the sub-iteration corrections (IMPADENS_SUBITER_LOG=1):
+        ! max|dq| per conserved variable, written by rank 0 to subiter_<grid>.log
+        if (subiter_log()) call log_subiter(iter, iimp, ig, n1, n2, n3, dq)
 
         res_max(myrank+1) = maxval(dq(1:n1,1:n2,1:n3,1:5))
         res_loc(:,myrank+1) = maxloc(dq(1:n1,1:n2,1:n3,1:5))
@@ -889,3 +896,33 @@ subroutine imp_341(iter, ig, n1, n2, n3, dti, foundNaN)
 return
 end subroutine imp_341
 
+
+!=======================================================================
+!> @brief Writes max|dq| per conserved variable of a sub-iteration (rank 0,
+!! file subiter_<grid>.log: iteration, sub-iteration, five maxima).
+!! Diagnostic only: the solution is not modified.
+subroutine log_subiter(iter, iimp, ig, n1, n2, n3, dq)
+    use mpicomms_mod      ! myrank, ierr, MPI constants
+    implicit none
+    integer                     :: iter, iimp, ig, n1, n2, n3
+    real, dimension(n1,n2,n3,5) :: dq
+    real                        :: loc(5), glob(5)
+    integer                     :: l, u
+    character(len=32)           :: fname
+    logical                     :: isopen
+    do l = 1, 5
+        loc(l) = maxval(abs(dq(:,:,:,l)))
+    enddo
+    call MPI_REDUCE(loc, glob, 5, MPI_REAL8, MPI_MAX, 0, MPI_COMM_WORLD, ierr)
+    if (myrank == 0) then
+        u = 900 + ig
+        inquire(unit=u, opened=isopen)
+        if (.not. isopen) then
+            write(fname, '(a,i0,a)') 'subiter_', ig, '.log'
+            open(unit=u, file=fname, status='replace', action='write')
+            write(u, '(a)') '# iter  subiter  max|dq|: rho  rho.u1  rho.u2  rho.u3  E'
+        endif
+        write(u, '(i7,i4,5es12.4)') iter, iimp, glob
+        flush(u)
+    endif
+end subroutine log_subiter

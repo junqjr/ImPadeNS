@@ -3,7 +3,7 @@
 #
 NAME = codigo
 
-F90FILES = data.f90 pade_cache.f90 main.f90 mpi_setup.f90 initialize.f90 body_force.f90 xops.mpi.f90 yops.f90 zops.mpi.f90 pade_ops.f90 pade_ops.mpi.f90 tridiagonal.f90 pentadiagonal.f90 polydiagonal.f90 penta1bc.f90 simulate.f90 rhs_aux.f90 transform.f90 interpStencil.f90 timestep.f90 rhs.f90 sgsmodel.f90 testfilter.f90 mean.f90 sponge.f90 misc_filters.f90 lhs.f90 inout.f90 gendist.f90 orgDist.f90 interface.f90 parallelio.f90 writeout_CGNS_full.f90 writeoutavg2D.f90 rwrestart.f90 nantest.f90 gaussianFilter.f90 miscFlowQuantities.f90 wallBC.f90 suctionBlowing.f90 update_timestep.f90 probe.f90
+F90FILES = data.f90 pade_cache.f90 lhsreuse.f90 main.f90 mpi_setup.f90 initialize.f90 body_force.f90 xops.mpi.f90 yops.f90 zops.mpi.f90 pade_ops.f90 pade_ops.mpi.f90 tridiagonal.f90 pentadiagonal.f90 polydiagonal.f90 penta1bc.f90 penta1bc_split.f90 simulate.f90 rhs_aux.f90 transform.f90 interpStencil.f90 timestep.f90 rhs.f90 sgsmodel.f90 testfilter.f90 mean.f90 sponge.f90 misc_filters.f90 lhs.f90 inout.f90 gendist.f90 orgDist.f90 interface.f90 parallelio.f90 writeout_CGNS_full.f90 writeoutavg2D.f90 rwrestart.f90 nantest.f90 gaussianFilter.f90 miscFlowQuantities.f90 wallBC.f90 suctionBlowing.f90 update_timestep.f90 probe.f90
 
 # Inter Architecture settings
 #ARCH = -D_REENTRANT -r8 -pc 64 -Kieee -Mnobuiltin -byteswapio -Mprof=mpi,time
