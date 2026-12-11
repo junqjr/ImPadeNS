@@ -3,11 +3,12 @@
 # Intel compilers, into <repo>/libs/cgns-intel (the default CGNS_DIR of the
 # makefiles). Run on a login node after loading the compiler modules, e.g. on
 # Jean Zay:
-#   module purge; module load intel-oneapi-all/2023.1 cmake
-#   HDF5_DIR=/path/to/hdf5 bash solver/build_cgns.sh
+#   module purge; module load intel-oneapi-all/2025.1.2 hdf5/1.12.0 cmake
+#   bash solver/build_cgns.sh
 #
 #   HDF5_DIR     HDF5 installation (lib/libhdf5.so, include/hdf5.h); default
-#                $HDF5_ROOT from a loaded hdf5 module. Serial HDF5 is enough.
+#                $HDF5_ROOT, or the prefix of h5dump of a loaded hdf5 module.
+#                Serial HDF5 is enough.
 #   CGNS_VERSION default 4.4.0
 #   CGNS_SRC     an already downloaded CGNS-<version>.tar.gz or source folder,
 #                if the machine cannot reach github.com
@@ -18,6 +19,9 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 VER=${CGNS_VERSION:-4.4.0}
 PREFIX=${PREFIX:-$ROOT/libs/cgns-intel}
 HDF5=${HDF5_DIR:-${HDF5_ROOT:-}}
+if [ -z "$HDF5" ] && command -v h5dump > /dev/null; then
+    HDF5=$(dirname "$(dirname "$(command -v h5dump)")")
+fi
 [ -n "$HDF5" ] && [ -e "$HDF5/include/hdf5.h" ] || {
     echo "set HDF5_DIR to an HDF5 installation (with include/hdf5.h)"; exit 1; }
 export CC=${CC:-icx} FC=${FC:-ifx}
@@ -57,4 +61,5 @@ cmake --build build -j 8
 cmake --install build
 echo
 echo "CGNS $VER installed in $PREFIX (HDF5: $HDF5)"
-echo "build the solvers with:  make -C solver/rome HDF5_DIR=$HDF5 [MPIF90=\"mpiifort -fc=ifx\"]"
+echo "build the solvers with:  make -C solver/rome HDF5_DIR=$HDF5"
+echo "                         make -C solver_legacy/rome HDF5_DIR=$HDF5"
