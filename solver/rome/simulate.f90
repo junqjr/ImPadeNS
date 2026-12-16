@@ -28,7 +28,7 @@ subroutine simulate()
     ! Write initial solution
     if (iter_start==1) call writeout("qout",0, 0, 0)
     if (iter_start==1) call writeoutavg2D("qout",0, 0, 0)
-    if (iter_start==1) call writeout("func",0, 10, 0)
+    if (iter_start==1 .and. writeFunc) call writeout("func",0, 10, 0)
     
     total_time_sim = 0
     foundNaN = 0
@@ -93,7 +93,7 @@ subroutine simulate()
            if(myrank==0) write(*,*) ' **********************************************************'
 
            call writeout("qout", -1, 0, 0)
-           call writeout("func", -1, 10, 0)
+           if (writeFunc) call writeout("func", -1, 10, 0)
            goto 100
         endif
 
@@ -113,7 +113,7 @@ subroutine simulate()
         !end if
 
         if (mod(iteration,frestart) == 0) then 
-           call writeout("func",index_qout, 10, 0)
+           if (writeFunc) call writeout("func",index_qout, 10, 0)
            call write_restart()
         end if 
         
@@ -128,7 +128,7 @@ subroutine simulate()
         call MPI_BARRIER(MPI_COMM_WORLD,ierr)
         if (logical_aux .eqv. .true.) then
            !write(*,*) ' Entrou logical_aux'
-           call writeout("func",index_qout, 10, 0)
+           if (writeFunc) call writeout("func",index_qout, 10, 0)
            !write(*,*) ' salvou func'
            call write_restart()
            !write(*,*) ' salvou rstfile'
@@ -141,7 +141,7 @@ subroutine simulate()
 
         inquire(file='RESTART',exist=logical_aux)
         if (logical_aux .eqv. .true.) then
-          call writeout("func",index_qout, 10, 0)
+          if (writeFunc) call writeout("func",index_qout, 10, 0)
           call write_restart()
           call MPI_BARRIER(MPI_COMM_WORLD,ierr)
           stop

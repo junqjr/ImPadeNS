@@ -32,6 +32,8 @@ export I_MPI_ADJUST_ALLTOALL=3       # Intel MPI pairwise-exchange alltoall
 - **LHS reuse.** Validated on the test cases (differences at round-off level, the steady Degrez solution unchanged), not bitwise identical; `IMPADENS_LHS_REUSE=0` gives the legacy behaviour.
 - **`I_MPI_ADJUST_ALLTOALL=3`.** Moves data only, so the results do not change. **Use it only with x batching on.** Without batching (legacy solver, or `IMPADENS_XBATCH_ELEMS=1`) the alltoall messages are small, and the pairwise exchange (139 send/receive rounds per call) makes the run about 1.8× *slower*.
 
+The `func*.cgns` files (LAD sensors, written with every restart file) are not needed for restarting or for the flow solution. A last line `0` in `parameters.inp` (after `total_simulation_time`) turns them off, in both the optimised and the legacy solver.
+
 The optimised solver is built with AVX-512 on Jean Zay (`VECFLAGS="-xCORE-AVX512 -qopt-zmm-usage=high"`, see `../tools/README.md`).
 
 ## Results
@@ -89,7 +91,7 @@ rm -rf compare
 sbatch --export=ALL,VARIANTS="xb_reuse_a3.1 opt_reuse.1 xb_reuse_a3.2 opt_reuse.2 legacy" compare_turbine.sbatch
 ```
 
-Pass `VARIANTS` with `--export=ALL,...`: a `VARIANTS=... sbatch` prefix did not reach the job once. The variants are listed at the top of the script; `name.N` repeats a variant and `name_aK` adds `I_MPI_ADJUST_ALLTOALL=K`. Each variant stops by itself: the script sets `total_simulation_time` (last line of its copy of `parameters.inp`) to `RUN_SECONDS`. Do not stop `srun` with `timeout --signal=KILL`: the job step stays alive on the nodes for minutes and the next `srun` waits with *Requested nodes are busy*.
+Pass `VARIANTS` with `--export=ALL,...`: a `VARIANTS=... sbatch` prefix did not reach the job once. The variants are listed at the top of the script; `name.N` repeats a variant and `name_aK` adds `I_MPI_ADJUST_ALLTOALL=K`. Each variant stops by itself: the script sets `total_simulation_time` (last line of its copy of `parameters.inp`, or the line before an optional `writeFunc` line) to `RUN_SECONDS`. Do not stop `srun` with `timeout --signal=KILL`: the job step stays alive on the nodes for minutes and the next `srun` waits with *Requested nodes are busy*.
 
 Time per step:
 

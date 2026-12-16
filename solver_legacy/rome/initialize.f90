@@ -61,6 +61,7 @@ subroutine initialize()
     integer :: i0sp, iNsp, j0sp, jNsp
     
     integer :: ngridsteady
+    integer :: ios, iwfunc
     integer, allocatable :: nxsteady(:), nysteady(:), nzsteady(:)
     integer, allocatable :: ggrid_labels(:,:,:,:), gflow_labels(:,:,:,:)
     real, allocatable :: sbDistFuncGlobalStream(:), sbDistFuncGlobalSpan(:)
@@ -810,6 +811,9 @@ subroutine initialize()
         read(inputfile,*) (grids(igrid)%tfac, igrid=1,ngrid)
         read(inputfile,*) useSlurm
         read(inputfile,*) total_simulation_time
+        ! Optional last line: 1 = write the func*.cgns files (default), 0 = do not.
+        read(inputfile,*,iostat=ios) iwfunc
+        if (ios == 0) writeFunc = (iwfunc /= 0)
 
         close(inputfile)
 
@@ -883,6 +887,8 @@ subroutine initialize()
     call MPI_BCAST(useSGSModel,     1, MPI_LOGICAL, 0, MPI_COMM_WORLD, ierr)
     call MPI_BCAST(usebodyforce,     1, MPI_LOGICAL, 0, MPI_COMM_WORLD, ierr)
     call MPI_BCAST(useSlurm,     1, MPI_LOGICAL, 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST(writeFunc,    1, MPI_LOGICAL, 0, MPI_COMM_WORLD, ierr)
+    if (myrank==0 .and. .not. writeFunc) write(*,*) ' func*.cgns files are not written (parameters.inp)'
 
     ! Optional wall thermal condition (default: isothermal, value of runmode_mod)
     if (myrank==0) then
