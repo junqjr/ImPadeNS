@@ -88,13 +88,14 @@ The file is read line by line (first value(s) of each line; the rest of the line
 | 21 | `tfac(1:ngrid)` | sub-steps per global step for each block |
 | 22 | `useSlurm` | write a restart and stop when the wall-clock budget is reached |
 | 23 | `total_simulation_time` | wall-clock budget (s) used with `useSlurm` |
+| 24 | `writeFunc` | optional (optimised solver only; the legacy solver ignores it): 1 = write the `func*.cgns` files (default when the line is absent), 0 = do not |
 
 # Outputs {#io_out}
 
 | File | Written by | Content |
 |---|---|---|
 | `qoutNNNNNN.cgns` (run directory) | `writeout(..., 0, ...)` | 3-D conserved / primitive fields, every `fresultOut` |
-| `funcNNNNNN.cgns` | `writeout(..., 10, ...)` | LAD sensors and coefficients (Ducros, shear sensor, \f$ \mu^\ast, \beta^\ast, \kappa^\ast \f$) |
+| `funcNNNNNN.cgns` | `writeout(..., 10, ...)` | LAD sensors and coefficients (Ducros, shear sensor, \f$ \mu^\ast, \beta^\ast, \kappa^\ast \f$); with every restart file and at the final stop; not written when `writeFunc` = 0 |
 | grid file; `2D/` (span-averaged) | `writeout(..., 20, ...)`, `writeoutavg2D` | grid; span-averaged fields |
 | `rstfile.NNN` | `write_restart` | restart (q, dqnm1, qref, boundary states) |
 | `qout.dat` | on NaN | last valid solution |

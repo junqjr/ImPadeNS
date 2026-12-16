@@ -92,6 +92,7 @@ module control_mod
      real    :: lastOutTime
      real    :: lastOutTime2D
      real    :: total_simulation_time
+     logical :: writeFunc = .true.   ! write func*.cgns files (optional last line of parameters.inp)
      integer :: index_qout
      integer :: index_qout2D
 

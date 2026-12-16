@@ -89,16 +89,21 @@ for v in $VARIANTS; do
         [ -e "$f" ] && cp -p "$f" "$d"/
     done
     ln -s "$(readlink -f "$src")" "$d/$rst"      # read only: the solver writes rstfile.(irst+1)
-    # stop after RUN_SECONDS of time stepping: last non-empty line = total_simulation_time
+    # stop after RUN_SECONDS of time stepping: total_simulation_time is the last
+    # non-empty line, or the one before it when the last is the optional
+    # writeFunc line (0 or 1)
     python3 - "$d/parameters.inp" "$RUN_SECONDS" <<'PY2'
 import re, sys
 p, t = sys.argv[1], sys.argv[2]
 lines = open(p).read().split('\n')
-i = max(k for k, l in enumerate(lines) if l.strip())
+full = [k for k, l in enumerate(lines) if l.strip()]
+i = full[-1]
+if lines[i].split()[0] in ('0', '1'):
+    i = full[-2]
 lines[i] = re.sub(r'^(\s*)[-+0-9.eEdD]+', lambda m: m.group(1) + t + '.0', lines[i], count=1)
 open(p, 'w').write('\n'.join(lines))
 PY2
-    echo "   total_simulation_time line: $(grep -v '^[[:space:]]*$' "$d/parameters.inp" | tail -1)"
+    echo "   last lines of parameters.inp: $(grep -v '^[[:space:]]*$' "$d/parameters.inp" | tail -2 | tr '\n' '|')"
     echo "== $v  [${envs:-no settings}]  ($(date +%T))"
     (
         cd "$d"
