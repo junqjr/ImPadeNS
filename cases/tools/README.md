@@ -59,6 +59,8 @@ The settings of each site are in `sites/<site>.sh`: the modules, the MPI launche
 
 The comparison generators (`make_comparison.py` of each case) take `--site jeanzay --account <project>@cpu [--qos qos_cpu-dev] [--partition cpu_p1]`. On Jean Zay they write `#SBATCH --account`, load the modules after `module purge` and run `srun`. Without `--account`, they use `$IDRPROJ@cpu`.
 
+Production runs of the turbine case on Jean Zay (1680 ranks), the run-time settings chosen for them and their timings are in `../turbine_jeanzay/README.md`.
+
 ### First time on Jean Zay
 
 The default modules (`sites/jeanzay.sh`) are `python intel-oneapi-all/2025.1.2 hdf5/1.12.0`. They are loaded in that order so that the compiler and Intel MPI come before Python's own libraries. oneAPI 2025.1 is the version closest to calc-08's 2025.2, and its Intel MPI (2021.15) has `mpiifx`. To use other modules, export `JZ_MODULES` before `sbatch`.
