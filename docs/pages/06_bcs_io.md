@@ -88,7 +88,7 @@ The file is read line by line (first value(s) of each line; the rest of the line
 | 21 | `tfac(1:ngrid)` | sub-steps per global step for each block |
 | 22 | `useSlurm` | write a restart and stop when the wall-clock budget is reached |
 | 23 | `total_simulation_time` | wall-clock budget (s) used with `useSlurm` |
-| 24 | `writeFunc` | optional (optimised solver only; the legacy solver ignores it): 1 = write the `func*.cgns` files (default when the line is absent), 0 = do not |
+| 24 | `writeFunc` | optional (both solvers): 1 = write the `func*.cgns` files (default when the line is absent), 0 = do not |
 
 # Outputs {#io_out}
 

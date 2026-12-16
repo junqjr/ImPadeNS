@@ -812,7 +812,7 @@ subroutine initialize()
         read(inputfile,*) useSlurm
         read(inputfile,*) total_simulation_time
         ! Optional last line: 1 = write the func*.cgns files (default), 0 = do not.
-        ! Absent in older parameters.inp files; the legacy solver ignores it.
+        ! Absent in older parameters.inp files (then the files are written).
         read(inputfile,*,iostat=ios) iwfunc
         if (ios == 0) writeFunc = (iwfunc /= 0)
 

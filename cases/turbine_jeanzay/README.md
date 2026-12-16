@@ -32,7 +32,7 @@ export I_MPI_ADJUST_ALLTOALL=3       # Intel MPI pairwise-exchange alltoall
 - **LHS reuse.** Validated on the test cases (differences at round-off level, the steady Degrez solution unchanged), not bitwise identical; `IMPADENS_LHS_REUSE=0` gives the legacy behaviour.
 - **`I_MPI_ADJUST_ALLTOALL=3`.** Moves data only, so the results do not change. **Use it only with x batching on.** Without batching (legacy solver, or `IMPADENS_XBATCH_ELEMS=1`) the alltoall messages are small, and the pairwise exchange (139 send/receive rounds per call) makes the run about 1.8× *slower*.
 
-The `func*.cgns` files (LAD sensors, written with every restart file) are not needed for restarting or for the flow solution. With the optimised solver, a last line `0` in `parameters.inp` (after `total_simulation_time`) turns them off; the legacy solver ignores that line.
+The `func*.cgns` files (LAD sensors, written with every restart file) are not needed for restarting or for the flow solution. A last line `0` in `parameters.inp` (after `total_simulation_time`) turns them off, in both the optimised and the legacy solver.
 
 The optimised solver is built with AVX-512 on Jean Zay (`VECFLAGS="-xCORE-AVX512 -qopt-zmm-usage=high"`, see `../tools/README.md`).
 
